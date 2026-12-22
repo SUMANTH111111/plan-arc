@@ -1,4 +1,5 @@
 import { text } from '../text/en';
+import { LogoMark } from './LogoMark';
 
 export function Header({ role, onLogout, loggingOut }) {
   const roleLabel = role ? text.roles[role] || role : null;
@@ -7,6 +8,7 @@ export function Header({ role, onLogout, loggingOut }) {
     <header className="app-header">
       <div className="header-inner">
         <div className="brand-block">
+          <LogoMark />
           <span className="brand-name">{text.appName}</span>
           {roleLabel && <span className="role-pill">{roleLabel}</span>}
         </div>

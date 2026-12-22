@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { LogoMark } from '../components/LogoMark';
 import { SAMPLE_PLANS } from '../data/plans';
 import { text } from '../text/en';
 
@@ -14,6 +15,7 @@ export function LandingPage() {
       <header className="app-header">
         <div className="header-inner">
           <div className="brand-block">
+            <LogoMark />
             <span className="brand-name">{text.appName}</span>
           </div>
           <div className="landing-header-actions">

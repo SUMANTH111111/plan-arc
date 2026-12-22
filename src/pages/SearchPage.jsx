@@ -134,6 +134,16 @@ export function SearchPage({ userId }) {
       );
   }
 
+  const countsByService = useMemo(() => {
+    const counts = { all: providers.length, architect: 0, mason: 0, electrician: 0, plumber: 0 };
+    for (const item of providers) {
+      if (counts[item.service] !== undefined) {
+        counts[item.service] += 1;
+      }
+    }
+    return counts;
+  }, [providers]);
+
   const countLabel =
     filteredProviders.length === 1
       ? text.search.resultCountOne
@@ -149,22 +159,6 @@ export function SearchPage({ userId }) {
 
         <div className="form-stack">
           <div className="field">
-            <label htmlFor="search-service">{text.search.serviceLabel}</label>
-            <select
-              id="search-service"
-              value={selectedService}
-              onChange={(e) => setSelectedService(e.target.value)}
-            >
-              <option value="">{text.search.allServices}</option>
-              {SERVICE_OPTIONS.map((key) => (
-                <option key={key} value={key}>
-                  {text.services[key]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
             <label htmlFor="search-town">{text.search.townLabel}</label>
             <input
               id="search-town"
@@ -173,6 +167,32 @@ export function SearchPage({ userId }) {
               onChange={(e) => setTownQuery(e.target.value)}
               placeholder={text.search.townPlaceholder}
             />
+          </div>
+
+          <div className="service-tabs" role="tablist" aria-label={text.search.serviceLabel}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedService === ''}
+              className={`service-tab ${selectedService === '' ? 'is-active' : ''}`}
+              onClick={() => setSelectedService('')}
+            >
+              <span>{text.search.allServices}</span>
+              <span className="tab-count">{countsByService.all}</span>
+            </button>
+            {SERVICE_OPTIONS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={selectedService === key}
+                className={`service-tab ${selectedService === key ? 'is-active' : ''}`}
+                onClick={() => setSelectedService(key)}
+              >
+                <span>{text.services[key]}</span>
+                <span className="tab-count">{countsByService[key]}</span>
+              </button>
+            ))}
           </div>
 
           {hasActiveFilters && (

@@ -150,6 +150,8 @@ export const text = {
     townPlaceholder: 'e.g. Vijayawada',
     aboutLabel: 'About your work (optional)',
     aboutPlaceholder: 'Share your experience or the kind of work you do.',
+    availableLabel: 'Available today',
+    availableHint: 'Turn this on when you are free to take new calls today.',
     createButton: 'Create profile',
     saveButton: 'Save changes',
     savingButton: 'Saving...',
@@ -168,6 +170,8 @@ export const text = {
     allServices: 'All services',
     townLabel: 'Town or city',
     townPlaceholder: 'Search by town (e.g. Ongole)',
+    availableOnlyLabel: 'Available today only',
+    availableBadge: 'Available today',
     clearFilters: 'Clear filters',
     emptyAllTitle: 'No providers yet',
     emptyAllBody:

@@ -14,6 +14,7 @@ export function ProviderPage({ profile }) {
   const [service, setService] = useState('');
   const [town, setTown] = useState('');
   const [about, setAbout] = useState('');
+  const [available, setAvailable] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -25,7 +26,7 @@ export function ProviderPage({ profile }) {
 
     const { data, error } = await supabase
       .from('providers')
-      .select('id, service, town, about, approved')
+      .select('id, service, town, about, approved, available')
       .eq('id', profile.id)
       .maybeSingle();
 
@@ -40,11 +41,13 @@ export function ProviderPage({ profile }) {
       setService(data.service || '');
       setTown(data.town || '');
       setAbout(data.about || '');
+      setAvailable(Boolean(data.available));
     } else {
       setProvider(null);
       setService('');
       setTown('');
       setAbout('');
+      setAvailable(false);
     }
     setLoading(false);
   }, [profile.id]);
@@ -77,6 +80,7 @@ export function ProviderPage({ profile }) {
         service,
         town: cleanTown,
         about: cleanAbout,
+        available,
       };
 
       const query = provider
@@ -84,7 +88,7 @@ export function ProviderPage({ profile }) {
         : supabase.from('providers').insert({ id: profile.id, ...payload });
 
       const { data, error } = await query
-        .select('id, service, town, about, approved')
+        .select('id, service, town, about, approved, available')
         .single();
 
       if (error) {
@@ -96,6 +100,7 @@ export function ProviderPage({ profile }) {
       setService(data.service || '');
       setTown(data.town || '');
       setAbout(data.about || '');
+      setAvailable(Boolean(data.available));
       setSuccessMessage(text.provider.savedMessage);
     } catch (err) {
       setFormError(err?.message || text.common.genericError);
@@ -221,6 +226,19 @@ export function ProviderPage({ profile }) {
               disabled={saving}
             />
           </div>
+
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={available}
+              onChange={(e) => setAvailable(e.target.checked)}
+              disabled={saving}
+            />
+            <span className="toggle-copy">
+              <span className="toggle-title">{text.provider.availableLabel}</span>
+              <span className="toggle-hint">{text.provider.availableHint}</span>
+            </span>
+          </label>
 
           <button
             type="submit"

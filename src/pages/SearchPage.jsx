@@ -21,6 +21,7 @@ export function SearchPage({ userId }) {
 
   const [selectedService, setSelectedService] = useState(validInitialService);
   const [townQuery, setTownQuery] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   useEffect(() => {
     const paramService = searchParams.get('service') || '';
@@ -35,7 +36,7 @@ export function SearchPage({ userId }) {
 
     const { data: providerRows, error: providersError } = await supabase
       .from('providers')
-      .select('id, service, town, about, approved')
+      .select('id, service, town, about, approved, available')
       .eq('approved', true)
       .order('town', { ascending: true });
 
@@ -86,11 +87,16 @@ export function SearchPage({ userId }) {
   }, [fetchApprovedProviders]);
 
   const normalizedTownQuery = normalizeForSearch(townQuery);
-  const hasActiveFilters = Boolean(selectedService || normalizedTownQuery);
+  const hasActiveFilters = Boolean(
+    selectedService || normalizedTownQuery || availableOnly
+  );
 
   const filteredProviders = useMemo(() => {
     return providers.filter((item) => {
       if (selectedService && item.service !== selectedService) {
+        return false;
+      }
+      if (availableOnly && !item.available) {
         return false;
       }
       if (normalizedTownQuery) {
@@ -101,11 +107,12 @@ export function SearchPage({ userId }) {
       }
       return true;
     });
-  }, [providers, selectedService, normalizedTownQuery]);
+  }, [providers, selectedService, normalizedTownQuery, availableOnly]);
 
   function clearFilters() {
     setSelectedService('');
     setTownQuery('');
+    setAvailableOnly(false);
     if (searchParams.has('service')) {
       setSearchParams({}, { replace: true });
     }
@@ -195,6 +202,19 @@ export function SearchPage({ userId }) {
             ))}
           </div>
 
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={availableOnly}
+              onChange={(e) => setAvailableOnly(e.target.checked)}
+            />
+            <span className="toggle-copy">
+              <span className="toggle-title">
+                {text.search.availableOnlyLabel}
+              </span>
+            </span>
+          </label>
+
           {hasActiveFilters && (
             <button
               type="button"
@@ -241,9 +261,16 @@ export function SearchPage({ userId }) {
               <article key={provider.id} className="card provider-card">
                 <div className="provider-card-header">
                   <h2 className="provider-name">{provider.full_name}</h2>
-                  <span className="service-badge">
-                    {text.services[provider.service] || provider.service}
-                  </span>
+                  <div className="provider-badges">
+                    {provider.available && (
+                      <span className="status-badge status-approved">
+                        {text.search.availableBadge}
+                      </span>
+                    )}
+                    <span className="service-badge">
+                      {text.services[provider.service] || provider.service}
+                    </span>
+                  </div>
                 </div>
                 <p className="provider-town">{provider.town}</p>
                 {provider.about && (

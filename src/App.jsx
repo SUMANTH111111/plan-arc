@@ -248,7 +248,7 @@ export default function App() {
           path="/"
           element={
             profile.role === 'user' ? (
-              <SearchPage />
+              <SearchPage userId={profile.id} />
             ) : (
               <Navigate to={homePath} replace />
             )

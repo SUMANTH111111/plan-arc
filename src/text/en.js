@@ -119,6 +119,9 @@ export const text = {
     resultCountOne: '1 provider found',
     resultCountMany: '{count} providers found',
     unnamedProvider: 'Provider',
+    callButton: 'Call',
+    whatsappButton: 'WhatsApp',
+    noPhone: 'Phone number unavailable',
   },
 
   // Placeholder screen copy for features not built yet.

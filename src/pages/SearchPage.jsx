@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
+import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
 const SERVICE_OPTIONS = ['architect', 'mason', 'electrician', 'plumber'];
 
-export function SearchPage() {
+export function SearchPage({ userId }) {
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -91,6 +92,29 @@ export function SearchPage() {
   function clearFilters() {
     setSelectedService('');
     setTownQuery('');
+  }
+
+  // Fire-and-forget tap logger: never awaited so Call/WhatsApp opens instantly.
+  // Also intentionally omits .select() because only admins may read contact_taps.
+  function logContactTap(providerId, kind) {
+    if (!userId || !providerId) return;
+    supabase
+      .from('contact_taps')
+      .insert({
+        user_id: userId,
+        provider_id: providerId,
+        kind,
+      })
+      .then(
+        ({ error }) => {
+          if (error) {
+            console.warn('Could not log contact tap:', error.message);
+          }
+        },
+        (err) => {
+          console.warn('Could not log contact tap:', err?.message || err);
+        }
+      );
   }
 
   const countLabel =
@@ -187,6 +211,28 @@ export function SearchPage() {
                 <p className="provider-town">{provider.town}</p>
                 {provider.about && (
                   <p className="provider-about">{provider.about}</p>
+                )}
+                {provider.phone ? (
+                  <div className="contact-actions">
+                    <a
+                      className="btn btn-call"
+                      href={buildTelLink(provider.phone)}
+                      onClick={() => logContactTap(provider.id, 'call')}
+                    >
+                      {text.search.callButton}
+                    </a>
+                    <a
+                      className="btn btn-whatsapp"
+                      href={buildWhatsAppLink(provider.phone)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => logContactTap(provider.id, 'whatsapp')}
+                    >
+                      {text.search.whatsappButton}
+                    </a>
+                  </div>
+                ) : (
+                  <p className="field-hint">{text.search.noPhone}</p>
                 )}
               </article>
             ))}

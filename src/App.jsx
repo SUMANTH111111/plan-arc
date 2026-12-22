@@ -4,6 +4,7 @@ import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
 import { AuthPage } from './pages/AuthPage';
 import { ProviderPage } from './pages/ProviderPage';
+import { SearchPage } from './pages/SearchPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { text } from './text/en';
 
@@ -247,7 +248,7 @@ export default function App() {
           path="/"
           element={
             profile.role === 'user' ? (
-              <RolePlaceholder role="user" profile={profile} />
+              <SearchPage />
             ) : (
               <Navigate to={homePath} replace />
             )

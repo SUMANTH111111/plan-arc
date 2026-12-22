@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StateMessage } from '../components/StateMessage';
+import { normalizeForSearch } from '../lib/normalize';
+import { supabase } from '../lib/supabase';
+import { text } from '../text/en';
+
+const SERVICE_OPTIONS = ['architect', 'mason', 'electrician', 'plumber'];
+
+export function SearchPage() {
+  const [providers, setProviders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [selectedService, setSelectedService] = useState('');
+  const [townQuery, setTownQuery] = useState('');
+
+  const fetchApprovedProviders = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+
+    const { data: providerRows, error: providersError } = await supabase
+      .from('providers')
+      .select('id, service, town, about, approved')
+      .eq('approved', true)
+      .order('town', { ascending: true });
+
+    if (providersError) {
+      setLoadError(providersError.message || text.search.loadError);
+      setLoading(false);
+      return;
+    }
+
+    if (!providerRows || providerRows.length === 0) {
+      setProviders([]);
+      setLoading(false);
+      return;
+    }
+
+    // Fetch matching profiles separately so we don't depend on a PostgREST FK join name.
+    const ids = providerRows.map((row) => row.id);
+    const { data: profileRows, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, full_name, phone')
+      .in('id', ids);
+
+    if (profilesError) {
+      setLoadError(profilesError.message || text.search.loadError);
+      setLoading(false);
+      return;
+    }
+
+    const profileMap = new Map(
+      (profileRows || []).map((row) => [row.id, row])
+    );
+
+    const merged = providerRows.map((row) => {
+      const profile = profileMap.get(row.id);
+      return {
+        ...row,
+        full_name: profile?.full_name || text.search.unnamedProvider,
+        phone: profile?.phone || '',
+      };
+    });
+
+    setProviders(merged);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    fetchApprovedProviders();
+  }, [fetchApprovedProviders]);
+
+  const normalizedTownQuery = normalizeForSearch(townQuery);
+  const hasActiveFilters = Boolean(selectedService || normalizedTownQuery);
+
+  const filteredProviders = useMemo(() => {
+    return providers.filter((item) => {
+      if (selectedService && item.service !== selectedService) {
+        return false;
+      }
+      if (normalizedTownQuery) {
+        const providerTown = normalizeForSearch(item.town);
+        if (!providerTown.includes(normalizedTownQuery)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [providers, selectedService, normalizedTownQuery]);
+
+  function clearFilters() {
+    setSelectedService('');
+    setTownQuery('');
+  }
+
+  const countLabel =
+    filteredProviders.length === 1
+      ? text.search.resultCountOne
+      : text.search.resultCountMany.replace(
+          '{count}',
+          String(filteredProviders.length)
+        );
+
+  return (
+    <main className="page-shell">
+      <section className="card filter-card">
+        <h1 className="page-title">{text.search.title}</h1>
+
+        <div className="form-stack">
+          <div className="field">
+            <label htmlFor="search-service">{text.search.serviceLabel}</label>
+            <select
+              id="search-service"
+              value={selectedService}
+              onChange={(e) => setSelectedService(e.target.value)}
+            >
+              <option value="">{text.search.allServices}</option>
+              {SERVICE_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {text.services[key]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="search-town">{text.search.townLabel}</label>
+            <input
+              id="search-town"
+              type="text"
+              value={townQuery}
+              onChange={(e) => setTownQuery(e.target.value)}
+              placeholder={text.search.townPlaceholder}
+            />
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={clearFilters}
+            >
+              {text.search.clearFilters}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {loading ? (
+        <StateMessage kind="loading" message={text.search.loading} />
+      ) : loadError ? (
+        <StateMessage
+          kind="error"
+          title={text.search.loadError}
+          message={loadError}
+          actionLabel={text.common.retry}
+          onAction={fetchApprovedProviders}
+        />
+      ) : providers.length === 0 ? (
+        <StateMessage
+          kind="empty"
+          title={text.search.emptyAllTitle}
+          message={text.search.emptyAllBody}
+        />
+      ) : filteredProviders.length === 0 ? (
+        <StateMessage
+          kind="empty"
+          title={text.search.emptyFilteredTitle}
+          message={text.search.emptyFilteredBody}
+          actionLabel={text.search.clearFilters}
+          onAction={clearFilters}
+        />
+      ) : (
+        <>
+          <p className="results-count" role="status">
+            {countLabel}
+          </p>
+          <div className="provider-list">
+            {filteredProviders.map((provider) => (
+              <article key={provider.id} className="card provider-card">
+                <div className="provider-card-header">
+                  <h2 className="provider-name">{provider.full_name}</h2>
+                  <span className="service-badge">
+                    {text.services[provider.service] || provider.service}
+                  </span>
+                </div>
+                <p className="provider-town">{provider.town}</p>
+                {provider.about && (
+                  <p className="provider-about">{provider.about}</p>
+                )}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}

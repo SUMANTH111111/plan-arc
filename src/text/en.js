@@ -101,12 +101,28 @@ export const text = {
     },
   },
 
+  search: {
+    title: 'Find Providers',
+    loading: 'Loading approved providers...',
+    loadError: 'Could not load providers.',
+    serviceLabel: 'Service',
+    allServices: 'All services',
+    townLabel: 'Town or city',
+    townPlaceholder: 'Search by town (e.g. Ongole)',
+    clearFilters: 'Clear filters',
+    emptyAllTitle: 'No providers yet',
+    emptyAllBody:
+      'There are no approved providers yet. Please check back soon.',
+    emptyFilteredTitle: 'No matches found',
+    emptyFilteredBody:
+      'Try another service or town name.',
+    resultCountOne: '1 provider found',
+    resultCountMany: '{count} providers found',
+    unnamedProvider: 'Provider',
+  },
+
   // Placeholder screen copy for features not built yet.
   screens: {
-    user: {
-      title: 'Find Providers',
-      body: 'You are logged in as a Home Builder. Search and contact buttons will be built next.',
-    },
     admin: {
       title: 'Admin Dashboard',
       body: 'You are logged in as an Admin. Provider approvals and tap counts will be built next.',

@@ -64,15 +64,48 @@ export const text = {
     unknownRole: 'Your account has an unknown role.',
   },
 
-  // Placeholder screen copy for Feature 1 (replaced as Features 2-5 are built).
+  services: {
+    architect: 'Architect',
+    mason: 'Mason',
+    electrician: 'Electrician',
+    plumber: 'Plumber',
+  },
+
+  provider: {
+    title: 'Provider Profile',
+    loading: 'Loading your provider profile...',
+    loadError: 'Could not load your provider profile.',
+    emptyNotice:
+      'You have not created your provider profile yet. Fill out the form below to get started.',
+    statusLabel: 'Status',
+    statusPending: 'Pending',
+    statusApproved: 'Approved',
+    statusPendingHint:
+      'Waiting for admin approval. Home builders cannot see your profile yet.',
+    statusApprovedHint:
+      'Your profile is approved. Home builders can find and contact you.',
+    contactInfoNote: 'Home builders will contact you using:',
+    serviceLabel: 'Service',
+    servicePlaceholder: 'Select your service',
+    townLabel: 'Town or city',
+    townPlaceholder: 'e.g. Vijayawada',
+    aboutLabel: 'About your work (optional)',
+    aboutPlaceholder: 'Share your experience or the kind of work you do.',
+    createButton: 'Create profile',
+    saveButton: 'Save changes',
+    savingButton: 'Saving...',
+    savedMessage: 'Provider profile saved.',
+    validation: {
+      serviceRequired: 'Please select a service.',
+      townRequired: 'Please enter your town or city.',
+    },
+  },
+
+  // Placeholder screen copy for features not built yet.
   screens: {
     user: {
       title: 'Find Providers',
       body: 'You are logged in as a Home Builder. Search and contact buttons will be built next.',
-    },
-    client: {
-      title: 'Provider Profile',
-      body: 'You are logged in as a Service Provider. Your profile form and approval status will be built next.',
     },
     admin: {
       title: 'Admin Dashboard',

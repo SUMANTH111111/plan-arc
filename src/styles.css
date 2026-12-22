@@ -12,6 +12,12 @@
   --info-bg: #eff6ff;
   --info-border: #93c5fd;
   --info-ink: #1e3a8a;
+  --success-bg: #ecfdf5;
+  --success-border: #86efac;
+  --success-ink: #166534;
+  --pending-bg: #fffbeb;
+  --pending-border: #fcd34d;
+  --pending-ink: #92400e;
   --radius: 12px;
 }
 
@@ -192,7 +198,9 @@ body {
 .field input[type='text'],
 .field input[type='tel'],
 .field input[type='email'],
-.field input[type='password'] {
+.field input[type='password'],
+.field select,
+.field textarea {
   width: 100%;
   min-height: 50px;
   padding: 10px 14px;
@@ -200,10 +208,18 @@ body {
   border-radius: 10px;
   background: #ffffff;
   color: var(--ink);
+  font-family: inherit;
   font-size: 1rem;
 }
 
-.field input:focus {
+.field textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
   border-color: var(--primary);
@@ -330,6 +346,88 @@ body {
   background: var(--info-bg);
   border-color: var(--info-border);
   color: var(--info-ink);
+}
+
+.alert-success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-ink);
+}
+
+.page-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.page-header-row .page-title {
+  margin-bottom: 0;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: var(--pending-bg);
+  border-color: var(--pending-border);
+  color: var(--pending-ink);
+}
+
+.status-approved {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-ink);
+}
+
+.status-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  border: 1px solid transparent;
+}
+
+.status-note.is-pending {
+  background: var(--pending-bg);
+  border-color: var(--pending-border);
+  color: var(--pending-ink);
+}
+
+.status-note.is-approved {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-ink);
+}
+
+.contact-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.contact-summary-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.contact-summary-value {
+  font-size: 0.98rem;
+  font-weight: 600;
 }
 
 .state-box {

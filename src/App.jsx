@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
 import { AuthPage } from './pages/AuthPage';
+import { ProviderPage } from './pages/ProviderPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { text } from './text/en';
 
@@ -256,7 +257,7 @@ export default function App() {
           path="/provider"
           element={
             profile.role === 'client' ? (
-              <RolePlaceholder role="client" profile={profile} />
+              <ProviderPage profile={profile} />
             ) : (
               <Navigate to={homePath} replace />
             )

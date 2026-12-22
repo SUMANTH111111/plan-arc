@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState } from 'react';
+import { StateMessage } from '../components/StateMessage';
+import { collapseSpaces } from '../lib/normalize';
+import { supabase } from '../lib/supabase';
+import { text } from '../text/en';
+
+const SERVICE_OPTIONS = ['architect', 'mason', 'electrician', 'plumber'];
+
+export function ProviderPage({ profile }) {
+  const [provider, setProvider] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [service, setService] = useState('');
+  const [town, setTown] = useState('');
+  const [about, setAbout] = useState('');
+
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  const fetchProvider = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+
+    const { data, error } = await supabase
+      .from('providers')
+      .select('id, service, town, about, approved')
+      .eq('id', profile.id)
+      .maybeSingle();
+
+    if (error) {
+      setLoadError(error.message || text.provider.loadError);
+      setLoading(false);
+      return;
+    }
+
+    if (data) {
+      setProvider(data);
+      setService(data.service || '');
+      setTown(data.town || '');
+      setAbout(data.about || '');
+    } else {
+      setProvider(null);
+      setService('');
+      setTown('');
+      setAbout('');
+    }
+    setLoading(false);
+  }, [profile.id]);
+
+  useEffect(() => {
+    fetchProvider();
+  }, [fetchProvider]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setFormError('');
+    setSuccessMessage('');
+
+    const cleanTown = collapseSpaces(town);
+    const cleanAbout = about.trim();
+
+    if (!SERVICE_OPTIONS.includes(service)) {
+      setFormError(text.provider.validation.serviceRequired);
+      return;
+    }
+    if (!cleanTown) {
+      setFormError(text.provider.validation.townRequired);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      // Never send `approved` from the client — only admin controls approval in DB.
+      const payload = {
+        service,
+        town: cleanTown,
+        about: cleanAbout,
+      };
+
+      const query = provider
+        ? supabase.from('providers').update(payload).eq('id', profile.id)
+        : supabase.from('providers').insert({ id: profile.id, ...payload });
+
+      const { data, error } = await query
+        .select('id, service, town, about, approved')
+        .single();
+
+      if (error) {
+        setFormError(error.message || text.common.genericError);
+        return;
+      }
+
+      setProvider(data);
+      setService(data.service || '');
+      setTown(data.town || '');
+      setAbout(data.about || '');
+      setSuccessMessage(text.provider.savedMessage);
+    } catch (err) {
+      setFormError(err?.message || text.common.genericError);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="page-shell">
+        <StateMessage kind="loading" message={text.provider.loading} />
+      </main>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <main className="page-shell">
+        <StateMessage
+          kind="error"
+          title={text.provider.loadError}
+          message={loadError}
+          actionLabel={text.common.retry}
+          onAction={fetchProvider}
+        />
+      </main>
+    );
+  }
+
+  const isApproved = Boolean(provider?.approved);
+
+  return (
+    <main className="page-shell">
+      <section className="card">
+        <div className="page-header-row">
+          <h1 className="page-title">{text.provider.title}</h1>
+          {provider && (
+            <span
+              className={`status-badge ${isApproved ? 'status-approved' : 'status-pending'}`}
+            >
+              {isApproved
+                ? text.provider.statusApproved
+                : text.provider.statusPending}
+            </span>
+          )}
+        </div>
+
+        {provider ? (
+          <p
+            className={`status-note ${isApproved ? 'is-approved' : 'is-pending'}`}
+            role="status"
+          >
+            {isApproved
+              ? text.provider.statusApprovedHint
+              : text.provider.statusPendingHint}
+          </p>
+        ) : (
+          <div className="alert alert-info" role="status">
+            {text.provider.emptyNotice}
+          </div>
+        )}
+
+        <div className="contact-summary">
+          <span className="contact-summary-label">
+            {text.provider.contactInfoNote}
+          </span>
+          <span className="contact-summary-value">
+            {profile.full_name} · +91 {profile.phone}
+          </span>
+        </div>
+
+        {successMessage && (
+          <div className="alert alert-success" role="status">
+            {successMessage}
+          </div>
+        )}
+
+        {formError && (
+          <div className="alert alert-error" role="alert">
+            {formError}
+          </div>
+        )}
+
+        <form className="form-stack" onSubmit={handleSubmit} noValidate>
+          <div className="field">
+            <label htmlFor="provider-service">{text.provider.serviceLabel}</label>
+            <select
+              id="provider-service"
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+              disabled={saving}
+            >
+              <option value="">{text.provider.servicePlaceholder}</option>
+              {SERVICE_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {text.services[key]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="provider-town">{text.provider.townLabel}</label>
+            <input
+              id="provider-town"
+              type="text"
+              value={town}
+              onChange={(e) => setTown(e.target.value)}
+              placeholder={text.provider.townPlaceholder}
+              disabled={saving}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="provider-about">{text.provider.aboutLabel}</label>
+            <textarea
+              id="provider-about"
+              rows={4}
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              placeholder={text.provider.aboutPlaceholder}
+              disabled={saving}
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={saving}
+          >
+            {saving
+              ? text.provider.savingButton
+              : provider
+                ? text.provider.saveButton
+                : text.provider.createButton}
+          </button>
+        </form>
+      </section>
+    </main>
+  );
+}

@@ -124,11 +124,23 @@ export const text = {
     noPhone: 'Phone number unavailable',
   },
 
-  // Placeholder screen copy for features not built yet.
-  screens: {
-    admin: {
-      title: 'Admin Dashboard',
-      body: 'You are logged in as an Admin. Provider approvals and tap counts will be built next.',
-    },
+  admin: {
+    title: 'Admin Dashboard',
+    loading: 'Loading providers and tap counts...',
+    loadError: 'Could not load admin data.',
+    updateError: 'Could not update approval status.',
+    emptyTitle: 'No providers yet',
+    emptyBody: 'Service providers will appear here once they create a profile.',
+    statusPending: 'Pending',
+    statusApproved: 'Approved',
+    callsLabel: 'Calls',
+    whatsappLabel: 'WhatsApp',
+    totalLabel: 'Total taps',
+    approveButton: 'Approve',
+    unapproveButton: 'Unapprove',
+    updatingButton: 'Updating...',
+    unnamedProvider: 'Provider',
+    providerCountOne: '1 provider',
+    providerCountMany: '{count} providers',
   },
 };

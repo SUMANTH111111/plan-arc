@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
+import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { ProviderPage } from './pages/ProviderPage';
 import { SearchPage } from './pages/SearchPage';
@@ -12,34 +13,6 @@ function getHomePathForRole(role) {
   if (role === 'client') return '/provider';
   if (role === 'admin') return '/admin';
   return '/';
-}
-
-function RolePlaceholder({ role, profile }) {
-  const copy = text.screens[role];
-  return (
-    <main className="page-shell">
-      <section className="card">
-        <h1 className="page-title">{copy.title}</h1>
-        <p className="body-text">{copy.body}</p>
-        <div className="info-list">
-          <div className="info-row">
-            <span className="info-label">{text.auth.fullNameLabel}</span>
-            <span className="info-value">{profile.full_name}</span>
-          </div>
-          <div className="info-row">
-            <span className="info-label">{text.auth.phoneLabel}</span>
-            <span className="info-value">{profile.phone}</span>
-          </div>
-          <div className="info-row">
-            <span className="info-label">{text.auth.roleLabel}</span>
-            <span className="info-value">
-              {text.roles[profile.role] || profile.role}
-            </span>
-          </div>
-        </div>
-      </section>
-    </main>
-  );
 }
 
 export default function App() {
@@ -268,7 +241,7 @@ export default function App() {
           path="/admin"
           element={
             profile.role === 'admin' ? (
-              <RolePlaceholder role="admin" profile={profile} />
+              <AdminPage />
             ) : (
               <Navigate to={homePath} replace />
             )

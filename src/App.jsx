@@ -9,6 +9,7 @@ import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
 import { PlanDetailPage } from './pages/PlanDetailPage';
 import { ProviderPage } from './pages/ProviderPage';
+import { RequestsPage } from './pages/RequestsPage';
 import { SearchPage } from './pages/SearchPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { text } from './text/en';
@@ -263,6 +264,16 @@ export default function App() {
           }
         />
         <Route
+          path="/requests"
+          element={
+            profile.role === 'user' || profile.role === 'client' ? (
+              <RequestsPage profile={profile} />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
           path="/admin"
           element={
             profile.role === 'admin' ? (
@@ -274,7 +285,9 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to={homePath} replace />} />
       </Routes>
-      {profile.role === 'user' && <BottomNav />}
+      {(profile.role === 'user' || profile.role === 'client') && (
+        <BottomNav role={profile.role} />
+      )}
     </>
   );
 }

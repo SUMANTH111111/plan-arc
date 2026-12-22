@@ -23,6 +23,12 @@ export function SearchPage({ userId }) {
   const [townQuery, setTownQuery] = useState('');
   const [availableOnly, setAvailableOnly] = useState(false);
 
+  const [requestOpenId, setRequestOpenId] = useState(null);
+  const [requestDetails, setRequestDetails] = useState('');
+  const [requestSending, setRequestSending] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const [requestSuccessId, setRequestSuccessId] = useState(null);
+
   useEffect(() => {
     const paramService = searchParams.get('service') || '';
     if (SERVICE_OPTIONS.includes(paramService)) {
@@ -108,6 +114,40 @@ export function SearchPage({ userId }) {
       return true;
     });
   }, [providers, selectedService, normalizedTownQuery, availableOnly]);
+
+  function openRequestForm(providerId) {
+    setRequestOpenId((prev) => (prev === providerId ? null : providerId));
+    setRequestDetails('');
+    setRequestError('');
+    setRequestSuccessId(null);
+  }
+
+  async function handleSendRequest(event, providerId) {
+    event.preventDefault();
+    setRequestError('');
+    const trimmed = requestDetails.trim();
+    if (!trimmed) {
+      setRequestError(text.search.requestRequired);
+      return;
+    }
+
+    setRequestSending(true);
+    const { error } = await supabase.from('requests').insert({
+      user_id: userId,
+      provider_id: providerId,
+      details: trimmed,
+    });
+    setRequestSending(false);
+
+    if (error) {
+      setRequestError(error.message || text.common.genericError);
+      return;
+    }
+
+    setRequestOpenId(null);
+    setRequestDetails('');
+    setRequestSuccessId(providerId);
+  }
 
   function clearFilters() {
     setSelectedService('');
@@ -297,6 +337,49 @@ export function SearchPage({ userId }) {
                   </div>
                 ) : (
                   <p className="field-hint">{text.search.noPhone}</p>
+                )}
+
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-block request-toggle-btn"
+                  onClick={() => openRequestForm(provider.id)}
+                >
+                  {text.search.requestButton}
+                </button>
+
+                {requestSuccessId === provider.id && (
+                  <div className="alert alert-success request-feedback" role="status">
+                    {text.search.requestSent}
+                  </div>
+                )}
+
+                {requestOpenId === provider.id && (
+                  <form
+                    className="request-inline-form"
+                    onSubmit={(e) => handleSendRequest(e, provider.id)}
+                  >
+                    {requestError && (
+                      <div className="alert alert-error" role="alert">
+                        {requestError}
+                      </div>
+                    )}
+                    <textarea
+                      rows={3}
+                      value={requestDetails}
+                      onChange={(e) => setRequestDetails(e.target.value)}
+                      placeholder={text.search.requestPlaceholder}
+                      disabled={requestSending}
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-block"
+                      disabled={requestSending}
+                    >
+                      {requestSending
+                        ? text.search.requestSubmitting
+                        : text.search.requestSubmit}
+                    </button>
+                  </form>
                 )}
               </article>
             ))}

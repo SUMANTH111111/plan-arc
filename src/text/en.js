@@ -108,6 +108,8 @@ export const text = {
   nav: {
     home: 'Home',
     search: 'Search',
+    requests: 'Requests',
+    profile: 'Profile',
   },
 
   home: {
@@ -184,7 +186,34 @@ export const text = {
     unnamedProvider: 'Provider',
     callButton: 'Call',
     whatsappButton: 'WhatsApp',
+    requestButton: 'Send Request',
+    requestPlaceholder: 'Describe your work (e.g. 30x40 house wiring in Ongole)',
+    requestSubmit: 'Submit Request',
+    requestSubmitting: 'Sending...',
+    requestSent: 'Request sent! Check the Requests tab for updates.',
+    requestRequired: 'Please describe what work you need.',
     noPhone: 'Phone number unavailable',
+  },
+
+  requests: {
+    titleUser: 'My Requests',
+    titleClient: 'Incoming Requests',
+    loading: 'Loading requests...',
+    loadError: 'Could not load requests.',
+    emptyUserTitle: 'No requests yet',
+    emptyUserBody: 'Find a provider in Search and tap Send Request.',
+    emptyClientTitle: 'No incoming requests',
+    emptyClientBody: 'When home builders send you a request, it will appear here.',
+    status: {
+      sent: 'Sent',
+      accepted: 'Accepted',
+      done: 'Done',
+      cancelled: 'Cancelled',
+    },
+    acceptButton: 'Accept',
+    doneButton: 'Mark Done',
+    cancelButton: 'Cancel',
+    updating: 'Updating...',
   },
 
   admin: {

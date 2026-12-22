@@ -878,6 +878,10 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.bottom-nav-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
 .bottom-nav-link {
   display: flex;
   align-items: center;
@@ -1120,4 +1124,31 @@ body {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+
+.request-toggle-btn {
+  margin-top: 10px;
+}
+
+.request-feedback {
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
+.request-inline-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.request-inline-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 0.96rem;
+  resize: vertical;
 }

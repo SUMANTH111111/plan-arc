@@ -67,7 +67,26 @@ export const text = {
   landing: {
     heroTitle: 'Plan your home. Find the right people.',
     heroSubtitle:
-      'Explore sample concept house plans, then log in to view full room layouts and contact verified architects, masons, electricians, and plumbers.',
+      'PLAN ARC is built for families building a home in Indian towns. Explore practical concept house plans for standard plot sizes, then log in to view full room layouts and connect directly with admin-approved architects, masons, electricians, and plumbers near you.',
+    featuresHeading: 'What you can do on PLAN ARC',
+    features: [
+      {
+        title: 'Concept Plot Plans',
+        body: 'Browse practical layouts for 20×30, 30×40, 30×50, and 40×60 ft Indian plots.',
+      },
+      {
+        title: 'Verified Local Pros',
+        body: 'Every architect, mason, electrician, and plumber is reviewed by an admin before appearing.',
+      },
+      {
+        title: 'Search by Town',
+        body: 'Filter professionals by service type and town name in seconds.',
+      },
+      {
+        title: 'One-Tap Call & WhatsApp',
+        body: 'Reach providers directly on their +91 mobile number without middlemen.',
+      },
+    ],
     loginCta: 'Log in',
     signupCta: 'Sign up',
     plansHeading: 'Recommended Concept Plans',

@@ -35,10 +35,26 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main className="page-shell">
+      <main className="page-shell landing-shell">
         <section className="landing-hero">
           <h1 className="home-title">{text.landing.heroTitle}</h1>
-          <p className="home-subtitle">{text.landing.heroSubtitle}</p>
+          <p className="home-subtitle landing-intro-copy">
+            {text.landing.heroSubtitle}
+          </p>
+        </section>
+
+        <section
+          className="landing-features"
+          aria-label={text.landing.featuresHeading}
+        >
+          <div className="features-grid">
+            {text.landing.features.map((item) => (
+              <div key={item.title} className="card feature-card">
+                <h2 className="feature-card-title">{item.title}</h2>
+                <p className="feature-card-body">{item.body}</p>
+              </div>
+            ))}
+          </div>
         </section>
 
         <section aria-label={text.landing.plansHeading}>

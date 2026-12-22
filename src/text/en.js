@@ -64,6 +64,24 @@ export const text = {
     unknownRole: 'Your account has an unknown role.',
   },
 
+  nav: {
+    home: 'Home',
+    search: 'Search',
+  },
+
+  home: {
+    title: 'Build your home',
+    subtitle: 'Tap any part of the house blueprint or choose a service below.',
+    blueprintHint: 'Tap a part to find professionals',
+    parts: {
+      architect: 'Drawing board',
+      mason: 'Walls',
+      electrician: 'Wiring',
+      plumber: 'Pipes',
+    },
+    browseAll: 'Browse all providers',
+  },
+
   services: {
     architect: 'Architect',
     mason: 'Mason',

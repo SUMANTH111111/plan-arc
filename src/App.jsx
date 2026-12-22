@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
+import { HomePage } from './pages/HomePage';
 import { ProviderPage } from './pages/ProviderPage';
 import { SearchPage } from './pages/SearchPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -221,6 +223,16 @@ export default function App() {
           path="/"
           element={
             profile.role === 'user' ? (
+              <HomePage />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/search"
+          element={
+            profile.role === 'user' ? (
               <SearchPage userId={profile.id} />
             ) : (
               <Navigate to={homePath} replace />
@@ -249,6 +261,7 @@ export default function App() {
         />
         <Route path="*" element={<Navigate to={homePath} replace />} />
       </Routes>
+      {profile.role === 'user' && <BottomNav />}
     </>
   );
 }

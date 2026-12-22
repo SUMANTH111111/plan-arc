@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
 import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
@@ -8,12 +9,25 @@ import { text } from '../text/en';
 const SERVICE_OPTIONS = ['architect', 'mason', 'electrician', 'plumber'];
 
 export function SearchPage({ userId }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialService = searchParams.get('service') || '';
+  const validInitialService = SERVICE_OPTIONS.includes(initialService)
+    ? initialService
+    : '';
+
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
-  const [selectedService, setSelectedService] = useState('');
+  const [selectedService, setSelectedService] = useState(validInitialService);
   const [townQuery, setTownQuery] = useState('');
+
+  useEffect(() => {
+    const paramService = searchParams.get('service') || '';
+    if (SERVICE_OPTIONS.includes(paramService)) {
+      setSelectedService(paramService);
+    }
+  }, [searchParams]);
 
   const fetchApprovedProviders = useCallback(async () => {
     setLoading(true);
@@ -92,6 +106,9 @@ export function SearchPage({ userId }) {
   function clearFilters() {
     setSelectedService('');
     setTownQuery('');
+    if (searchParams.has('service')) {
+      setSearchParams({}, { replace: true });
+    }
   }
 
   // Fire-and-forget tap logger: never awaited so Call/WhatsApp opens instantly.

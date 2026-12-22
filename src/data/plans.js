@@ -3,6 +3,8 @@ export const SAMPLE_PLANS = [
   {
     id: '30x40-east',
     title: 'Compact 2BHK Home',
+    image:
+      'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&auto=format&fit=crop&q=80',
     plotSize: '30 × 40 ft',
     areaSqFt: '1,200 sq. ft.',
     facing: 'East facing',
@@ -21,6 +23,8 @@ export const SAMPLE_PLANS = [
   {
     id: '30x50-north',
     title: 'Family 3BHK Home',
+    image:
+      'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&auto=format&fit=crop&q=80',
     plotSize: '30 × 50 ft',
     areaSqFt: '1,500 sq. ft.',
     facing: 'North facing',
@@ -38,6 +42,8 @@ export const SAMPLE_PLANS = [
   {
     id: '40x60-east',
     title: 'Spacious Duplex',
+    image:
+      'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800&auto=format&fit=crop&q=80',
     plotSize: '40 × 60 ft',
     areaSqFt: '2,400 sq. ft.',
     facing: 'East facing',
@@ -55,6 +61,8 @@ export const SAMPLE_PLANS = [
   {
     id: '20x30-west',
     title: 'Starter 1BHK Plot',
+    image:
+      'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800&auto=format&fit=crop&q=80',
     plotSize: '20 × 30 ft',
     areaSqFt: '600 sq. ft.',
     facing: 'West facing',

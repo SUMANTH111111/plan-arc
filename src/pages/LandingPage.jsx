@@ -71,6 +71,12 @@ export function LandingPage() {
                 className="card plan-card"
                 onClick={() => handlePlanClick(plan.id)}
               >
+                <img
+                  src={plan.image}
+                  alt={plan.title}
+                  className="plan-card-image"
+                  loading="lazy"
+                />
                 <div className="plan-card-top">
                   <span className="service-badge">{plan.plotSize}</span>
                   <span className="plan-facing">{plan.facing}</span>

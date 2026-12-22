@@ -26,6 +26,11 @@ export function PlanDetailPage() {
   return (
     <main className="page-shell home-shell">
       <section className="card">
+        <img
+          src={plan.image}
+          alt={plan.title}
+          className="plan-detail-image"
+        />
         <div className="page-header-row">
           <span className="service-badge">{text.planDetail.conceptBadge}</span>
           <span className="plan-facing">{plan.facing}</span>

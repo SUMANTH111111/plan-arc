@@ -989,6 +989,20 @@ body {
   transition: border-color 0.12s ease;
 }
 
+.plan-card-image,
+.plan-detail-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.plan-detail-image {
+  margin-bottom: 14px;
+}
+
 .plan-card:hover {
   border-color: var(--primary);
 }

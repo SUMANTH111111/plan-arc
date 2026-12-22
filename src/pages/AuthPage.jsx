@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { cleanPhoneDigits, isValidIndianMobile } from '../lib/phone';
 import { text } from '../text/en';
 
 export function AuthPage({ mode }) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = searchParams.get('next');
+  const safeNext = nextPath && nextPath.startsWith('/') ? nextPath : '';
   const isSignup = mode === 'signup';
 
   const [fullName, setFullName] = useState('');
@@ -21,7 +24,9 @@ export function AuthPage({ mode }) {
   function switchMode(nextMode) {
     setErrorMessage('');
     setInfoMessage('');
-    navigate(nextMode === 'signup' ? '/signup' : '/login', { replace: true });
+    const target = nextMode === 'signup' ? '/signup' : '/login';
+    const suffix = safeNext ? `?next=${encodeURIComponent(safeNext)}` : '';
+    navigate(`${target}${suffix}`, { replace: true });
   }
 
   function validateForm() {
@@ -84,6 +89,9 @@ export function AuthPage({ mode }) {
           setPassword('');
           return;
         }
+        if (safeNext) {
+          navigate(safeNext, { replace: true });
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -93,6 +101,9 @@ export function AuthPage({ mode }) {
         if (error) {
           setErrorMessage(error.message || text.common.genericError);
           return;
+        }
+        if (safeNext) {
+          navigate(safeNext, { replace: true });
         }
       }
     } catch (err) {

@@ -64,6 +64,28 @@ export const text = {
     unknownRole: 'Your account has an unknown role.',
   },
 
+  landing: {
+    heroTitle: 'Plan your home. Find the right people.',
+    heroSubtitle:
+      'Explore sample concept house plans, then log in to view full room layouts and contact verified architects, masons, electricians, and plumbers.',
+    loginCta: 'Log in',
+    signupCta: 'Sign up',
+    plansHeading: 'Recommended Concept Plans',
+    plansSubheading: 'Tap any plan to log in and view the full layout.',
+    viewPlanCta: 'Log in to view plan',
+  },
+
+  planDetail: {
+    backToHome: 'Back to Home',
+    conceptBadge: 'Sample Concept Plan',
+    disclaimer:
+      'Approximate layout only. Setbacks, road width, and local approvals vary — confirm with a qualified architect.',
+    roomsHeading: 'Suggested Room Sizes',
+    talkToArchitect: 'Find an Architect',
+    notFoundTitle: 'Plan not found',
+    notFoundBody: 'This sample plan could not be found.',
+  },
+
   nav: {
     home: 'Home',
     search: 'Search',

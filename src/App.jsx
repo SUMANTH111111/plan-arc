@@ -6,6 +6,8 @@ import { StateMessage } from './components/StateMessage';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
 import { HomePage } from './pages/HomePage';
+import { LandingPage } from './pages/LandingPage';
+import { PlanDetailPage } from './pages/PlanDetailPage';
 import { ProviderPage } from './pages/ProviderPage';
 import { SearchPage } from './pages/SearchPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -128,13 +130,14 @@ export default function App() {
     );
   }
 
-  // Logged-out visitor: only show login and signup routes.
+  // Logged-out visitor: show public landing with recommended plans, plus login/signup.
   if (!session) {
     return (
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AuthPage mode="login" />} />
         <Route path="/signup" element={<AuthPage mode="signup" />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
   }
@@ -234,6 +237,16 @@ export default function App() {
           element={
             profile.role === 'user' ? (
               <SearchPage userId={profile.id} />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/plans/:planId"
+          element={
+            profile.role === 'user' ? (
+              <PlanDetailPage />
             ) : (
               <Navigate to={homePath} replace />
             )

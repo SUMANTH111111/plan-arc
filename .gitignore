@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Local environment secrets/config — never commit
+.env
+.env.local
+.env.*.local
+
+# OS / editor noise
+.DS_Store
+*.log

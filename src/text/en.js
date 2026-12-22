@@ -1,0 +1,82 @@
+// All visible text lives here so Telugu and Tamil files can be added later.
+export const text = {
+  appName: 'PLAN ARC',
+  tagline: 'Find trusted home-building professionals near you.',
+
+  common: {
+    loading: 'Loading...',
+    retry: 'Try again',
+    logout: 'Log out',
+    loggingOut: 'Logging out...',
+    genericError: 'Something went wrong. Please try again.',
+    missingEnv:
+      'App configuration is missing. Please check VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.',
+  },
+
+  roles: {
+    user: 'Home Builder',
+    client: 'Service Provider',
+    admin: 'Admin',
+  },
+
+  auth: {
+    loginTitle: 'Log in',
+    signupTitle: 'Create account',
+    loginTab: 'Log in',
+    signupTab: 'Sign up',
+    fullNameLabel: 'Full name',
+    fullNamePlaceholder: 'e.g. Ravi Kumar',
+    phoneLabel: 'Mobile number (10 digits)',
+    phonePlaceholder: 'e.g. 9876543210',
+    phoneHint: 'Indian mobile number starting with 6, 7, 8, or 9.',
+    emailLabel: 'Email address',
+    emailPlaceholder: 'you@example.com',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'At least 6 characters',
+    roleLabel: 'I am signing up as',
+    roleUser: 'Home Builder',
+    roleUserHint: 'I need an architect, mason, electrician, or plumber.',
+    roleClient: 'Service Provider',
+    roleClientHint: 'I offer building services and want clients to call me.',
+    loginButton: 'Log in',
+    loggingIn: 'Logging in...',
+    signupButton: 'Create account',
+    signingUp: 'Creating account...',
+    switchToSignup: 'New here? Create an account',
+    switchToLogin: 'Already have an account? Log in',
+    checkEmail:
+      'Account created! Please check your email to confirm your account, then log in.',
+    validation: {
+      nameRequired: 'Please enter your full name.',
+      phoneInvalid: 'Please enter a valid 10-digit Indian mobile number.',
+      emailRequired: 'Please enter a valid email address.',
+      passwordTooShort: 'Password must be at least 6 characters.',
+      roleInvalid: 'Please select how you want to sign up.',
+    },
+  },
+
+  profile: {
+    loading: 'Loading your account...',
+    loadError: 'Could not load your account profile.',
+    notFoundTitle: 'Profile not found',
+    notFoundBody:
+      'Your login worked, but your profile row is missing. Please try again or contact support.',
+    unknownRole: 'Your account has an unknown role.',
+  },
+
+  // Placeholder screen copy for Feature 1 (replaced as Features 2-5 are built).
+  screens: {
+    user: {
+      title: 'Find Providers',
+      body: 'You are logged in as a Home Builder. Search and contact buttons will be built next.',
+    },
+    client: {
+      title: 'Provider Profile',
+      body: 'You are logged in as a Service Provider. Your profile form and approval status will be built next.',
+    },
+    admin: {
+      title: 'Admin Dashboard',
+      body: 'You are logged in as an Admin. Provider approvals and tap counts will be built next.',
+    },
+  },
+};

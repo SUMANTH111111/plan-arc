@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
 import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
+import { listProviderPhotos } from '../lib/photos';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -75,12 +76,17 @@ export function SearchPage({ userId }) {
       (profileRows || []).map((row) => [row.id, row])
     );
 
-    const merged = providerRows.map((row) => {
+    const photoLists = await Promise.all(
+      providerRows.map((row) => listProviderPhotos(row.id))
+    );
+
+    const merged = providerRows.map((row, index) => {
       const profile = profileMap.get(row.id);
       return {
         ...row,
         full_name: profile?.full_name || text.search.unnamedProvider,
         phone: profile?.phone || '',
+        photos: photoLists[index] || [],
       };
     });
 
@@ -315,6 +321,19 @@ export function SearchPage({ userId }) {
                 <p className="provider-town">{provider.town}</p>
                 {provider.about && (
                   <p className="provider-about">{provider.about}</p>
+                )}
+                {provider.photos && provider.photos.length > 0 && (
+                  <div className="photo-strip" aria-label="Work photos">
+                    {provider.photos.map((photo) => (
+                      <img
+                        key={photo.path}
+                        src={photo.url}
+                        alt={`${provider.full_name} work`}
+                        className="photo-strip-img"
+                        loading="lazy"
+                      />
+                    ))}
+                  </div>
                 )}
                 {provider.phone ? (
                   <div className="contact-actions">

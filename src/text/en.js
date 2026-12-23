@@ -162,6 +162,21 @@ export const text = {
       serviceRequired: 'Please select a service.',
       townRequired: 'Please enter your town or city.',
     },
+    photos: {
+      title: 'Work Photos',
+      publicNotice: 'Photos are public and visible to all home builders.',
+      countHint: '{count} of 6 photos uploaded (JPEG, PNG, or WebP, under 1 MB each).',
+      uploadButton: 'Add photo',
+      uploadingButton: 'Uploading...',
+      deleteButton: 'Delete',
+      deletingButton: 'Deleting...',
+      limitReached: 'Maximum 6 photos reached. Delete one to add another.',
+      invalidType: 'Please choose a JPEG, PNG, or WebP image.',
+      compressFailed: 'Could not compress image under 1 MB. Try a smaller photo.',
+      uploadError: 'Could not upload photo.',
+      deleteError: 'Could not delete photo.',
+      empty: 'No work photos uploaded yet.',
+    },
   },
 
   search: {

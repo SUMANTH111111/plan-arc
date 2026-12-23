@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StateMessage } from '../components/StateMessage';
 import { collapseSpaces } from '../lib/normalize';
+import {
+  buildPhotoPath,
+  compressImageUnder1MB,
+  listProviderPhotos,
+  MAX_WORK_PHOTOS,
+  WORK_PHOTOS_BUCKET,
+} from '../lib/photos';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -19,6 +26,12 @@ export function ProviderPage({ profile }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+
+  const [photos, setPhotos] = useState([]);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [deletingPhotoPath, setDeletingPhotoPath] = useState('');
+  const [photoError, setPhotoError] = useState('');
+  const fileInputRef = useRef(null);
 
   const fetchProvider = useCallback(async () => {
     setLoading(true);
@@ -55,6 +68,74 @@ export function ProviderPage({ profile }) {
   useEffect(() => {
     fetchProvider();
   }, [fetchProvider]);
+
+  const fetchPhotos = useCallback(async () => {
+    const items = await listProviderPhotos(profile.id);
+    setPhotos(items);
+  }, [profile.id]);
+
+  useEffect(() => {
+    fetchPhotos();
+  }, [fetchPhotos]);
+
+  async function handlePhotoUpload(event) {
+    const file = event.target.files?.[0];
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (!file) return;
+
+    setPhotoError('');
+    if (photos.length >= MAX_WORK_PHOTOS) {
+      setPhotoError(text.provider.photos.limitReached);
+      return;
+    }
+
+    setPhotoUploading(true);
+    try {
+      const { blob, mimeType } = await compressImageUnder1MB(file);
+      const path = buildPhotoPath(profile.id, mimeType);
+      const { error } = await supabase.storage
+        .from(WORK_PHOTOS_BUCKET)
+        .upload(path, blob, { contentType: mimeType, upsert: false });
+
+      if (error) {
+        setPhotoError(error.message || text.provider.photos.uploadError);
+        return;
+      }
+
+      await fetchPhotos();
+    } catch (err) {
+      if (err?.message === 'INVALID_TYPE') {
+        setPhotoError(text.provider.photos.invalidType);
+      } else if (err?.message === 'COMPRESS_FAILED') {
+        setPhotoError(text.provider.photos.compressFailed);
+      } else {
+        setPhotoError(err?.message || text.provider.photos.uploadError);
+      }
+    } finally {
+      setPhotoUploading(false);
+    }
+  }
+
+  async function handlePhotoDelete(path) {
+    setPhotoError('');
+    setDeletingPhotoPath(path);
+    try {
+      const { error } = await supabase.storage
+        .from(WORK_PHOTOS_BUCKET)
+        .remove([path]);
+
+      if (error) {
+        setPhotoError(error.message || text.provider.photos.deleteError);
+        return;
+      }
+
+      setPhotos((prev) => prev.filter((item) => item.path !== path));
+    } finally {
+      setDeletingPhotoPath('');
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -252,6 +333,75 @@ export function ProviderPage({ profile }) {
                 : text.provider.createButton}
           </button>
         </form>
+      </section>
+
+      <section className="card section-gap">
+        <div className="page-header-row">
+          <h2 className="section-title">{text.provider.photos.title}</h2>
+          <span className="field-hint">
+            {photos.length}/{MAX_WORK_PHOTOS}
+          </span>
+        </div>
+
+        <p className="field-hint">{text.provider.photos.publicNotice}</p>
+        <p className="field-hint">
+          {text.provider.photos.countHint.replace('{count}', String(photos.length))}
+        </p>
+
+        {photoError && (
+          <div className="alert alert-error" role="alert">
+            {photoError}
+          </div>
+        )}
+
+        <div className="photo-upload-row">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handlePhotoUpload}
+            disabled={photoUploading || photos.length >= MAX_WORK_PHOTOS}
+            className="visually-hidden"
+            id="work-photo-input"
+          />
+          <label
+            htmlFor="work-photo-input"
+            className={`btn btn-secondary btn-block ${
+              photoUploading || photos.length >= MAX_WORK_PHOTOS ? 'is-disabled' : ''
+            }`}
+          >
+            {photoUploading
+              ? text.provider.photos.uploadingButton
+              : text.provider.photos.uploadButton}
+          </label>
+        </div>
+
+        {photos.length === 0 ? (
+          <p className="field-hint">{text.provider.photos.empty}</p>
+        ) : (
+          <div className="photo-grid">
+            {photos.map((photo) => (
+              <div key={photo.path} className="photo-card-item">
+                <img
+                  src={photo.url}
+                  alt="Work sample"
+                  className="photo-thumb"
+                  loading="lazy"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary photo-delete-btn"
+                  disabled={deletingPhotoPath === photo.path}
+                  onClick={() => handlePhotoDelete(photo.path)}
+                >
+                  {deletingPhotoPath === photo.path
+                    ? text.provider.photos.deletingButton
+                    : text.provider.photos.deleteButton}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

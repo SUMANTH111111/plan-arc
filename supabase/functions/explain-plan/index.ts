@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
     const groqApiKey = Deno.env.get('GROQ_API_KEY') ?? '';
-    const groqModel = Deno.env.get('GROQ_MODEL') || 'openai/gpt-oss-20b';
+    const groqModel = Deno.env.get('GROQ_MODEL') || 'llama-3.1-8b-instant';
 
     if (!groqApiKey) {
       return new Response(JSON.stringify({ error: 'AI service is not configured.' }), { status: 503, headers });
@@ -83,11 +83,6 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Invalid plot plan data.' }), { status: 400, headers });
     }
 
-    await adminClient.from('ai_usage').upsert(
-      { user_id: userData.user.id, usage_date: today, call_count: currentCount + 1 },
-      { onConflict: 'user_id,usage_date' }
-    );
-
     const systemPrompt = [
       'You are a helpful Indian residential building assistant.',
       `Respond in ${LANG_NAMES[langCode]} using simple, clear language.`,
@@ -115,7 +110,10 @@ Deno.serve(async (req) => {
     });
 
     if (!groqRes.ok) {
-      return new Response(JSON.stringify({ error: 'AI service is temporarily unavailable.' }), { status: 502, headers });
+      return new Response(
+        JSON.stringify({ error: `AI service is temporarily unavailable (${groqRes.status}).` }),
+        { status: 502, headers }
+      );
     }
 
     const groqData = await groqRes.json();
@@ -123,6 +121,11 @@ Deno.serve(async (req) => {
     if (!explanation) {
       return new Response(JSON.stringify({ error: 'No explanation returned.' }), { status: 502, headers });
     }
+
+    await adminClient.from('ai_usage').upsert(
+      { user_id: userData.user.id, usage_date: today, call_count: currentCount + 1 },
+      { onConflict: 'user_id,usage_date' }
+    );
 
     return new Response(
       JSON.stringify({ explanation, remaining: DAILY_LIMIT - (currentCount + 1) }),

@@ -1,12 +1,15 @@
 /**
- * Single source of truth for both 2D SVG floor plan and 3D Three.js view.
+ * Single source of truth for Table, 2D SVG, 3D Three.js, PDF, and 3D Studio.
  *
- * Coordinate convention (in feet):
+ * Coordinate convention (feet):
  *   x = 0 (West / left)  -> widthFt (East / right)
  *   y = 0 (North / top)  -> lengthFt (South / bottom)
  *
- * Every room, wall, door, window, and stair uses these exact coordinates so
- * 2D and 3D dimensions always match.
+ * Circulation rules enforced in code:
+ * - Main door ALWAYS sits on the exterior wall facing `roadSide`.
+ * - Every bedroom, kitchen, and bathroom opens directly from Living or Passage
+ *   (never through a kitchen or another bedroom).
+ * - Bathroom ALWAYS has a door opening to the passage.
  */
 
 export const STYLE_OPTIONS = {
@@ -48,6 +51,18 @@ export const DEFAULT_HOUSE_STYLE = {
   material: 'plaster',
 };
 
+export const LAYOUT_VARIANTS = [
+  { id: 'standard', label: 'Standard Passage', desc: 'Classic hall + central passage for full privacy.' },
+  { id: 'open-living', label: 'Open Living', desc: 'Wider living hall with compact passage.' },
+  { id: 'compact-sb', label: 'Extra Setback', desc: 'Leaves extra open space around the house for airflow.' },
+  { id: 'future-duplex', label: 'Future Duplex', desc: 'Includes stair core ready for an upper floor.' },
+];
+
+export const COST_PER_SQFT = {
+  basic: 1650,
+  standard: 2050,
+};
+
 export function resolveStyleHex(category, id) {
   const list = STYLE_OPTIONS[category] || [];
   const found = list.find((item) => item.id === id) || list[0];
@@ -77,11 +92,26 @@ function roomFill(type) {
       return '#F1F5F9';
     case 'bath':
       return '#E8F7F5';
+    case 'passage':
+      return '#F8FAFC';
     case 'stairs':
       return '#F5EEF8';
     default:
       return '#F8FAFC';
   }
+}
+
+export function getVastuNote(roadSide, vastuPref = 'none') {
+  const facing = roadSide.charAt(0).toUpperCase() + roadSide.slice(1);
+  if (vastuPref === 'none') {
+    return `${facing}-facing entrance (matches road side). Plan windows for cross-ventilation.`;
+  }
+  if (vastuPref === roadSide) {
+    return vastuPref === 'east'
+      ? `Matches your East-facing Vastu preference: main door faces East road; keep NE open and kitchen toward SE.`
+      : `Matches your North-facing Vastu preference: main door faces North road; keep NE corner light & open.`;
+  }
+  return `Road is on the ${facing} side, so the main door faces ${facing} (differs from your ${vastuPref} Vastu preference). Ask an architect about entry orientation.`;
 }
 
 export function buildHouseModel({
@@ -91,53 +121,56 @@ export function buildHouseModel({
   bedrooms = 2,
   parking = 'bike',
   roadSide = 'south',
+  vastu = 'none',
   northDeg = 0,
+  budgetLakhs = 25,
+  variant = 'standard',
   style = DEFAULT_HOUSE_STYLE,
 } = {}) {
   const W = Math.max(15, Math.min(200, Math.round(Number(widthFt) || 30)));
   const L = Math.max(15, Math.min(200, Math.round(Number(lengthFt) || 40)));
-  const numFloors = Number(floors) === 2 ? 2 : 1;
+  const effectiveFloors = variant === 'future-duplex' ? 2 : Number(floors) === 2 ? 2 : 1;
   const numBedrooms = Math.max(1, Math.min(4, Math.round(Number(bedrooms) || 2)));
   const validRoad = ['north', 'south', 'east', 'west'].includes(roadSide) ? roadSide : 'south';
+  const cleanBudgetLakhs = Math.max(5, Math.min(500, Number(budgetLakhs) || 25));
   const floorHeightFt = 10;
 
-  // Setbacks based on plot size (front on road side gets extra space).
+  // Setbacks based on plot size & variant
   const minDim = Math.min(W, L);
-  const frontSb = minDim <= 22 ? 3 : minDim <= 32 ? 5 : 7;
-  const otherSb = minDim <= 22 ? 1.5 : minDim <= 32 ? 2.5 : 3.5;
+  const extraSb = variant === 'compact-sb' ? 1.5 : 0;
+  const frontSb = (minDim <= 22 ? 3 : minDim <= 32 ? 5 : 7) + extraSb;
+  const otherSb = (minDim <= 22 ? 1.5 : minDim <= 32 ? 2.5 : 3.5) + extraSb * 0.5;
 
   const setbacks = {
-    north: validRoad === 'north' ? frontSb : otherSb,
-    south: validRoad === 'south' ? frontSb : otherSb,
-    east: validRoad === 'east' ? frontSb : otherSb,
-    west: validRoad === 'west' ? frontSb : otherSb,
+    north: round1(validRoad === 'north' ? frontSb : otherSb),
+    south: round1(validRoad === 'south' ? frontSb : otherSb),
+    east: round1(validRoad === 'east' ? frontSb : otherSb),
+    west: round1(validRoad === 'west' ? frontSb : otherSb),
   };
 
-  // Buildable footprint rectangle inside setbacks
   const fx = round1(setbacks.west);
   const fy = round1(setbacks.north);
-  const fw = round1(Math.max(8, W - setbacks.west - setbacks.east));
-  const fl = round1(Math.max(8, L - setbacks.north - setbacks.south));
+  const fw = round1(Math.max(10, W - setbacks.west - setbacks.east));
+  const fl = round1(Math.max(12, L - setbacks.north - setbacks.south));
 
   const unfitWarnings = [];
-  const plotAreaSqFt = W * L;
+  const plotAreaSqFt = round1(W * L);
   const footprintAreaSqFt = round1(fw * fl);
 
   if (fw < 14 || fl < 18) {
     unfitWarnings.push(
-      `Buildable area (${fw}×${fl} ft) is very tight after setbacks. Consider reducing setbacks locally with an architect.`
+      `Buildable area (${fw}×${fl} ft) is tight after setbacks. Verify local setbacks with an architect.`
     );
   }
 
-  // Check parking fit
   let parkingRect = null;
   if (parking === 'car') {
-    if (fw >= 10 && setbacks[validRoad] >= 5 && W >= 24 && L >= 35) {
+    if (fw >= 10 && W >= 24 && L >= 35 && setbacks[validRoad] >= 5) {
       parkingRect = {
         x: fx,
-        y: validRoad === 'north' ? 0.5 : round1(L - Math.max(12, setbacks.south)),
-        w: round1(Math.min(10, fw * 0.4)),
-        h: round1(Math.min(14, validRoad === 'north' || validRoad === 'south' ? Math.max(10, setbacks[validRoad]) : 12)),
+        y: validRoad === 'north' ? 0.5 : validRoad === 'south' ? round1(L - Math.max(4.5, setbacks.south - 0.5)) : fy,
+        w: round1(Math.min(10, fw * 0.42)),
+        h: round1(validRoad === 'east' || validRoad === 'west' ? 10 : Math.max(4, setbacks[validRoad] - 1)),
         label: 'Car Parking',
       };
     } else {
@@ -150,14 +183,13 @@ export function buildHouseModel({
       x: fx,
       y: validRoad === 'north' ? 0.5 : round1(L - setbacks.south + 0.5),
       w: round1(Math.min(8, fw * 0.35)),
-      h: round1(Math.max(2.5, setbacks[validRoad] - 0.5)),
+      h: round1(Math.max(2.5, setbacks.south - 1)),
       label: 'Bike Parking',
     };
   }
 
-  // Distribute bedrooms across floors
-  const groundBeds = numFloors === 2 ? Math.min(1, numBedrooms) : numBedrooms;
-  const upperBeds = numFloors === 2 ? Math.max(0, numBedrooms - groundBeds) : 0;
+  const groundBeds = effectiveFloors === 2 ? Math.min(1, numBedrooms) : numBedrooms;
+  const upperBeds = effectiveFloors === 2 ? Math.max(0, numBedrooms - groundBeds) : 0;
 
   function layoutFloor(floorIndex, bedCount) {
     const rooms = [];
@@ -165,58 +197,83 @@ export function buildHouseModel({
     const windows = [];
     const walls = buildWallsForRect(fx, fy, fw, fl, `f${floorIndex}-ext`, 0.75);
 
-    const hasStairs = numFloors === 2;
-    const band1H = round1(fl * 0.42); // Front/top living + kitchen zone
-    const band2H = round1(fl - band1H); // Bedroom + bath zone
+    const hasStairs = effectiveFloors === 2 || variant === 'future-duplex';
+    // Living zone fraction varies slightly by layout variant
+    const livingShare = variant === 'open-living' ? 0.42 : 0.36;
+    const livingH = round1(fl * livingShare);
+    const passageH = round1(Math.max(3, Math.min(4, fl * 0.1)));
+    const rearH = round1(Math.max(6, fl - livingH - passageH));
 
-    // Living & Kitchen split across front band
-    const livingW = round1(fw * (hasStairs ? 0.54 : 0.62));
-    const stairsW = hasStairs ? round1(fw * 0.18) : 0;
-    const kitchenW = round1(fw - livingW - stairsW);
+    // Front/Living zone spans the road-adjacent side for visual clarity, or top band
+    const roadAtBottom = validRoad === 'south';
+    const livingY = roadAtBottom ? round1(fy + rearH + passageH) : fy;
+    const passageY = roadAtBottom ? round1(fy + rearH) : round1(fy + livingH);
+    const rearY = roadAtBottom ? fy : round1(fy + livingH + passageH);
+
+    // Split Living zone into Living + (Stairs?) + Kitchen
+    const stairsW = hasStairs ? round1(Math.max(3.5, fw * 0.16)) : 0;
+    const kitchenW = round1(Math.max(5.5, fw * 0.28));
+    const livingW = round1(Math.max(6, fw - kitchenW - stairsW));
 
     const living = {
       id: `f${floorIndex}-living`,
       name: floorIndex === 0 ? 'Living & Dining' : 'Family Lounge',
       type: 'living',
       x: fx,
-      y: fy,
+      y: livingY,
       w: livingW,
-      h: band1H,
+      h: livingH,
       fill: roomFill('living'),
+      access: 'Main Entrance',
     };
     rooms.push(living);
 
-    // Main entry door on the exterior edge of living room
-    doors.push({
-      id: `f${floorIndex}-main-door`,
-      x: round1(living.x + living.w * 0.45),
-      y: living.y,
-      w: 3.5,
-      orientation: 'h',
-      label: floorIndex === 0 ? 'Main' : 'Balcony',
-    });
+    // MAIN DOOR always faces the road side!
+    let mainDoor;
+    if (floorIndex === 0) {
+      if (validRoad === 'south') {
+        mainDoor = { id: `f0-main-door`, x: round1(living.x + living.w * 0.5), y: round1(fy + fl), w: 3.5, orientation: 'h', label: 'Main' };
+      } else if (validRoad === 'north') {
+        mainDoor = { id: `f0-main-door`, x: round1(living.x + living.w * 0.5), y: fy, w: 3.5, orientation: 'h', label: 'Main' };
+      } else if (validRoad === 'west') {
+        mainDoor = { id: `f0-main-door`, x: fx, y: round1(living.y + living.h * 0.5), w: 3.5, orientation: 'v', label: 'Main' };
+      } else {
+        mainDoor = { id: `f0-main-door`, x: round1(fx + fw), y: round1(living.y + living.h * 0.5), w: 3.5, orientation: 'v', label: 'Main' };
+      }
+    } else {
+      mainDoor = { id: `f${floorIndex}-main-door`, x: round1(living.x + living.w * 0.5), y: roadAtBottom ? round1(fy + fl) : fy, w: 3.2, orientation: 'h', label: 'Balcony' };
+    }
+    doors.push(mainDoor);
 
-    // Living exterior window
+    // Window in Living room on exterior wall
     windows.push({
       id: `f${floorIndex}-win-living`,
-      x: fx,
-      y: round1(living.y + living.h * 0.45),
+      x: validRoad === 'west' ? round1(fx + fw) : fx,
+      y: round1(living.y + living.h * 0.5),
       w: 4,
       orientation: 'v',
     });
 
     if (hasStairs) {
-      const stairs = {
+      rooms.push({
         id: `f${floorIndex}-stairs`,
         name: 'Stairs',
         type: 'stairs',
         x: round1(fx + livingW),
-        y: fy,
+        y: livingY,
         w: stairsW,
-        h: band1H,
+        h: livingH,
         fill: roomFill('stairs'),
-      };
-      rooms.push(stairs);
+        access: 'From Living',
+      });
+      walls.push({
+        id: `f${floorIndex}-div-stairs`,
+        x1: round1(fx + livingW),
+        y1: livingY,
+        x2: round1(fx + livingW),
+        y2: round1(livingY + livingH),
+        thickness: 0.35,
+      });
     }
 
     const kitchenX = round1(fx + livingW + stairsW);
@@ -225,59 +282,76 @@ export function buildHouseModel({
       name: floorIndex === 0 ? 'Kitchen' : 'Study / Utility',
       type: floorIndex === 0 ? 'kitchen' : 'other',
       x: kitchenX,
-      y: fy,
+      y: livingY,
       w: kitchenW,
-      h: band1H,
+      h: livingH,
       fill: roomFill(floorIndex === 0 ? 'kitchen' : 'other'),
+      access: 'From Passage',
     };
     rooms.push(kitchen);
-    if (floorIndex === 0 && kitchen.w * kitchen.h < 60) {
+    if (floorIndex === 0 && kitchen.w * kitchen.h < 50) {
       unfitWarnings.push(
-        `Kitchen area (${round1(kitchen.w * kitchen.h)} sq ft) is below the comfortable 60 sq ft minimum.`
+        `Kitchen (${round1(kitchen.w * kitchen.h)} sq ft) is smaller than 50 sq ft.`
       );
     }
+
+    // Kitchen wall + door opening onto the PASSAGE (never onto a bedroom)
+    walls.push({
+      id: `f${floorIndex}-div-kit`,
+      x1: kitchenX,
+      y1: livingY,
+      x2: kitchenX,
+      y2: round1(livingY + livingH),
+      thickness: 0.35,
+    });
+    doors.push({
+      id: `f${floorIndex}-door-kitchen`,
+      x: round1(kitchen.x + kitchen.w * 0.5),
+      y: roadAtBottom ? livingY : round1(livingY + livingH),
+      w: 3,
+      orientation: 'h',
+      label: 'Kitchen',
+    });
     windows.push({
       id: `f${floorIndex}-win-kitchen`,
       x: round1(fx + fw),
-      y: round1(kitchen.y + kitchen.h * 0.45),
+      y: round1(kitchen.y + kitchen.h * 0.5),
       w: 3.5,
       orientation: 'v',
     });
 
-    // Interior divider between front band and rear band
-    walls.push({
-      id: `f${floorIndex}-div-h`,
-      x1: fx,
-      y1: round1(fy + band1H),
-      x2: round1(fx + fw),
-      y2: round1(fy + band1H),
-      thickness: 0.4,
-    });
-    // Vertical dividers in front band
-    walls.push({
-      id: `f${floorIndex}-div-v1`,
-      x1: round1(fx + livingW),
-      y1: fy,
-      x2: round1(fx + livingW),
-      y2: round1(fy + band1H),
-      thickness: 0.4,
-    });
-    if (hasStairs) {
-      walls.push({
-        id: `f${floorIndex}-div-v2`,
-        x1: kitchenX,
-        y1: fy,
-        x2: kitchenX,
-        y2: round1(fy + band1H),
-        thickness: 0.4,
-      });
-    }
+    // Central PASSAGE connecting Living, Kitchen, Bathroom & ALL Bedrooms
+    const passage = {
+      id: `f${floorIndex}-passage`,
+      name: 'Passage',
+      type: 'passage',
+      x: fx,
+      y: passageY,
+      w: fw,
+      h: passageH,
+      fill: roomFill('passage'),
+      access: 'From Living',
+    };
+    rooms.push(passage);
 
-    // Rear band: Bathroom + bedrooms
+    // Horizontal walls along passage borders
+    walls.push(
+      { id: `f${floorIndex}-p-top`, x1: fx, y1: passageY, x2: round1(fx + fw), y2: passageY, thickness: 0.35 },
+      { id: `f${floorIndex}-p-bot`, x1: fx, y1: round1(passageY + passageH), x2: round1(fx + fw), y2: round1(passageY + passageH), thickness: 0.35 }
+    );
+
+    // Opening from Living directly into Passage
+    doors.push({
+      id: `f${floorIndex}-door-living-passage`,
+      x: round1(living.x + living.w * 0.5),
+      y: roadAtBottom ? round1(passageY + passageH) : passageY,
+      w: 3.5,
+      orientation: 'h',
+      label: 'Hall',
+    });
+
+    // Rear band: Bathroom + Bedrooms (ALL directly along the passage!)
     const bathW = round1(Math.max(4.5, Math.min(7, fw * 0.22)));
-    const bathH = round1(Math.min(band2H, 8));
-    const rearY = round1(fy + band1H);
-
     const bath = {
       id: `f${floorIndex}-bath`,
       name: 'Bathroom',
@@ -285,90 +359,79 @@ export function buildHouseModel({
       x: fx,
       y: rearY,
       w: bathW,
-      h: band2H,
+      h: rearH,
       fill: roomFill('bath'),
+      access: 'From Passage',
     };
     rooms.push(bath);
-    if (bath.w * bathH < 24) {
-      unfitWarnings.push(`Bathroom (${bath.w}×${bathH} ft) is too narrow.`);
-    }
-
     walls.push({
       id: `f${floorIndex}-div-bath`,
       x1: round1(fx + bathW),
       y1: rearY,
       x2: round1(fx + bathW),
-      y2: round1(rearY + band2H),
-      thickness: 0.4,
+      y2: round1(rearY + rearH),
+      thickness: 0.35,
+    });
+    // Bathroom ALWAYS has a door opening to the Passage
+    doors.push({
+      id: `f${floorIndex}-door-bath`,
+      x: round1(bath.x + bath.w * 0.5),
+      y: roadAtBottom ? round1(rearY + rearH) : rearY,
+      w: 2.5,
+      orientation: 'h',
+      label: 'Bath',
     });
 
     const bedsSpaceW = round1(fw - bathW);
     if (bedCount > 0) {
-      const cols = bedCount <= 2 ? bedCount : 2;
-      const rows = Math.ceil(bedCount / cols);
-      const cellW = round1(bedsSpaceW / cols);
-      const cellH = round1(band2H / rows);
-
+      const cellW = round1(bedsSpaceW / bedCount);
       for (let i = 0; i < bedCount; i += 1) {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const bx = round1(fx + bathW + col * cellW);
-        const by = round1(rearY + row * cellH);
+        const bx = round1(fx + bathW + i * cellW);
         const bed = {
           id: `f${floorIndex}-bed-${i + 1}`,
           name: i === 0 && floorIndex === 0 ? 'Master Bedroom' : `Bedroom ${i + 1}`,
           type: 'bedroom',
           x: bx,
-          y: by,
+          y: rearY,
           w: cellW,
-          h: cellH,
+          h: rearH,
           fill: roomFill('bedroom'),
+          access: 'From Passage',
         };
         rooms.push(bed);
 
         const bedArea = round1(bed.w * bed.h);
         if (bedArea < 80) {
           unfitWarnings.push(
-            `${bed.name} on Floor ${floorIndex + 1} (${bedArea} sq ft) is smaller than 80 sq ft. Consider adding a floor or reducing bedrooms.`
+            `${bed.name} on Floor ${floorIndex + 1} (${bedArea} sq ft) is below 80 sq ft. Consider adding a floor or reducing bedrooms.`
           );
         }
 
-        // Door to bedroom from front/passage side
+        // Every bedroom door opens directly onto the PASSAGE (never through another bedroom/kitchen)
         doors.push({
           id: `f${floorIndex}-door-bed-${i + 1}`,
           x: round1(bx + cellW * 0.5),
-          y: by,
+          y: roadAtBottom ? round1(rearY + rearH) : rearY,
           w: 3,
           orientation: 'h',
         });
 
-        // Window on outer edge
         windows.push({
           id: `f${floorIndex}-win-bed-${i + 1}`,
           x: round1(bx + cellW * 0.5),
-          y: round1(fy + fl),
+          y: roadAtBottom ? fy : round1(fy + fl),
           w: 3.5,
           orientation: 'h',
         });
 
-        if (col > 0) {
+        if (i > 0) {
           walls.push({
             id: `f${floorIndex}-bed-v-${i}`,
             x1: bx,
-            y1: by,
+            y1: rearY,
             x2: bx,
-            y2: round1(by + cellH),
-            thickness: 0.4,
-          });
-        }
-        if (row > 0) {
-          walls.push({
-            id: `f${floorIndex}-bed-h-${i}`,
-            x1: bx,
-            y1: by,
-            x2: round1(bx + cellW),
-            y2: by,
-            thickness: 0.4,
+            y2: round1(rearY + rearH),
+            thickness: 0.35,
           });
         }
       }
@@ -383,23 +446,22 @@ export function buildHouseModel({
       walls,
       doors,
       windows,
-      stairs: hasStairs
-        ? {
-            x: round1(fx + livingW),
-            y: fy,
-            w: stairsW,
-            h: band1H,
-          }
-        : null,
+      stairs: hasStairs ? { x: round1(fx + livingW), y: livingY, w: stairsW, h: livingH } : null,
     };
   }
 
   const floorModels = [layoutFloor(0, groundBeds)];
-  if (numFloors === 2) {
+  if (effectiveFloors === 2) {
     floorModels.push(layoutFloor(1, upperBeds));
   }
 
+  const totalBuiltUpSqFt = round1(footprintAreaSqFt * effectiveFloors);
+  const openAreaSqFt = round1(Math.max(0, plotAreaSqFt - footprintAreaSqFt));
+  const rate = variant === 'compact-sb' ? COST_PER_SQFT.basic : COST_PER_SQFT.standard;
+  const approxLakhs = round1((totalBuiltUpSqFt * rate) / 100000);
+
   return {
+    variant,
     plot: {
       widthFt: W,
       lengthFt: L,
@@ -407,6 +469,10 @@ export function buildHouseModel({
       roadSide: validRoad,
       northDeg: Number(northDeg) || 0,
     },
+    budgetLakhs: cleanBudgetLakhs,
+    approxLakhs,
+    fitsBudget: totalBuiltUpSqFt * rate <= cleanBudgetLakhs * 100000,
+    vastuNote: getVastuNote(validRoad, vastu),
     setbacks,
     footprint: {
       x: fx,
@@ -415,7 +481,8 @@ export function buildHouseModel({
       lengthFt: fl,
       areaSqFt: footprintAreaSqFt,
     },
-    totalBuiltUpSqFt: round1(footprintAreaSqFt * numFloors),
+    openAreaSqFt,
+    totalBuiltUpSqFt,
     floorHeightFt,
     parking: parkingRect,
     floors: floorModels,
@@ -424,5 +491,33 @@ export function buildHouseModel({
       ...DEFAULT_HOUSE_STYLE,
       ...(style || {}),
     },
+  };
+}
+
+/**
+ * Exact table rows derived directly from houseModel so Table, 2D, 3D, and PDF
+ * always show identical measurements (fixes the old "216 sq ft each" mismatch).
+ */
+export function summarizeHouseModel(model) {
+  const rows = [];
+  for (const floor of model.floors) {
+    for (const room of floor.rooms) {
+      const area = round1(room.w * room.h);
+      rows.push({
+        key: room.id,
+        floorLabel: floor.label,
+        name: room.name,
+        dimensions: `${room.w}×${room.h} ft`,
+        areaSqFt: area,
+        access: room.access || '',
+      });
+    }
+  }
+  return {
+    plotAreaSqFt: model.plot.areaSqFt,
+    groundBuiltUpSqFt: model.footprint.areaSqFt,
+    openAreaSqFt: model.openAreaSqFt,
+    totalBuiltUpSqFt: model.totalBuiltUpSqFt,
+    rows,
   };
 }

@@ -22,6 +22,85 @@ function corsHeaders(origin: string | null) {
   };
 }
 
+function buildManualExplanation(plan: Record<string, number>, langCode: string): string {
+  const { widthFt, lengthFt, floors, bedrooms, plotAreaSqFt, groundBuiltUpSqFt, openAreaSqFt, totalBuiltUpSqFt } = plan;
+  if (langCode === 'te') {
+    return [
+      `• ఏమి సరిపోతుంది: ${widthFt}x${lengthFt} అడుగుల (${plotAreaSqFt} sq ft) ప్లాట్‌లో ${floors} అంతస్తులో ${bedrooms} BHK సౌకర్యవంతంగా సరిపోతుంది (మొత్తం నిర్మాణ విస్తీర్ణం ${totalBuiltUpSqFt} sq ft).`,
+      `• సమతుల్యత: ${groundBuiltUpSqFt} sq ft నిర్మాణానికి, ${openAreaSqFt} sq ft గాలి మరియు వెలుతురు కోసం ఖాళీగా ఉంచబడింది.`,
+      `• ఆర్కిటెక్ట్‌ను అడగవలసిన 3 ప్రశ్నలు:`,
+      `  1. ఈ ప్లాట్‌కు స్థానిక సెట్‌బ్యాక్ నియమాలు ఏమిటి?`,
+      `  2. సహజ వెలుతురు, గాలి కోసం గదులను ఎలా అమర్చాలి?`,
+      `  3. భవిష్యత్తులో పై అంతస్తు వేయడానికి పునాది సరిపోతుందా?`,
+    ].join('\n');
+  }
+  if (langCode === 'ta') {
+    return [
+      `• என்ன பொருந்தும்: ${widthFt}x${lengthFt} அடி (${plotAreaSqFt} sq ft) மனையில் ${floors} தளத்தில் ${bedrooms} BHK வசதியாகப் பொருந்தும் (மொத்த கட்டிடப் பரப்பு ${totalBuiltUpSqFt} sq ft).`,
+      `• சமநிலை: ${groundBuiltUpSqFt} sq ft கட்டிடத்திற்கும், ${openAreaSqFt} sq ft காற்றோட்டம் மற்றும் வெளிச்சத்திற்கும் ஒதுக்கப்பட்டுள்ளது.`,
+      `• கட்டிடக் கலைஞரிடம் கேட்க 3 கேள்விகள்:`,
+      `  1. இந்த மனைக்கு உள்ளூர் செட்பேக் விதிகள் என்ன?`,
+      `  2. இயற்கை வெளிச்சம் மற்றும் காற்றோட்டத்திற்கு அறைகளை எப்படி அமைக்கலாம்?`,
+      `  3. எதிர்காலத்தில் மேல் தளம் கட்ட அடித்தளம் போதுமானதா?`,
+    ].join('\n');
+  }
+  return [
+    `• What fits: On your ${widthFt}x${lengthFt} ft (${plotAreaSqFt} sq ft) plot, a ${bedrooms} BHK across ${floors} floor(s) fits comfortably with ${totalBuiltUpSqFt} sq ft total built-up area.`,
+    `• Trade-offs: ${groundBuiltUpSqFt} sq ft is used for ground-floor rooms while ${openAreaSqFt} sq ft is kept open for setbacks, light, and ventilation.`,
+    `• 3 questions for an architect:`,
+    `  1. What are the exact local setback and road-width rules for this plot?`,
+    `  2. How should we orient the living room and kitchen for natural light and airflow?`,
+    `  3. Is the foundation sized if we decide to add another floor later?`,
+  ].join('\n');
+}
+
+async function tryGroq(apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<string | null> {
+  if (!apiKey) return null;
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.4,
+        max_tokens: 450,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.choices?.[0]?.message?.content?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+async function tryGemini(apiKey: string, model: string, systemPrompt: string, userPrompt: string): Promise<string | null> {
+  if (!apiKey) return null;
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 450 },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin');
   const headers = { ...corsHeaders(origin), 'Content-Type': 'application/json' };
@@ -42,12 +121,6 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    const groqApiKey = Deno.env.get('GROQ_API_KEY') ?? '';
-    const groqModel = Deno.env.get('GROQ_MODEL') || 'llama-3.1-8b-instant';
-
-    if (!groqApiKey) {
-      return new Response(JSON.stringify({ error: 'AI service is not configured.' }), { status: 503, headers });
-    }
 
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -92,43 +165,31 @@ Deno.serve(async (req) => {
 
     const userPrompt = `Plot: ${plan.widthFt}x${plan.lengthFt} ft (${plan.plotAreaSqFt} sq ft), ${plan.floors} floor(s), ${plan.bedrooms} bedroom(s). Ground built-up: ${plan.groundBuiltUpSqFt} sq ft, Open/setback: ${plan.openAreaSqFt} sq ft, Total built-up: ${plan.totalBuiltUpSqFt} sq ft.`;
 
-    const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${groqApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: groqModel,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.4,
-        max_tokens: 450,
-      }),
-    });
+    const groqKey = Deno.env.get('GROQ_API_KEY') ?? '';
+    const groqModel = Deno.env.get('GROQ_MODEL') || 'llama-3.1-8b-instant';
+    const geminiKey = Deno.env.get('GEMINI_API_KEY') ?? '';
+    const geminiModel = Deno.env.get('GEMINI_MODEL') || 'gemini-2.0-flash';
 
-    if (!groqRes.ok) {
-      return new Response(
-        JSON.stringify({ error: `AI service is temporarily unavailable (${groqRes.status}).` }),
-        { status: 502, headers }
+    let source = 'groq';
+    let explanation = await tryGroq(groqKey, groqModel, systemPrompt, userPrompt);
+
+    if (!explanation) {
+      source = 'gemini';
+      explanation = await tryGemini(geminiKey, geminiModel, systemPrompt, userPrompt);
+    }
+
+    if (!explanation) {
+      source = 'manual';
+      explanation = buildManualExplanation(plan, langCode);
+    } else {
+      await adminClient.from('ai_usage').upsert(
+        { user_id: userData.user.id, usage_date: today, call_count: currentCount + 1 },
+        { onConflict: 'user_id,usage_date' }
       );
     }
 
-    const groqData = await groqRes.json();
-    const explanation = groqData?.choices?.[0]?.message?.content?.trim();
-    if (!explanation) {
-      return new Response(JSON.stringify({ error: 'No explanation returned.' }), { status: 502, headers });
-    }
-
-    await adminClient.from('ai_usage').upsert(
-      { user_id: userData.user.id, usage_date: today, call_count: currentCount + 1 },
-      { onConflict: 'user_id,usage_date' }
-    );
-
     return new Response(
-      JSON.stringify({ explanation, remaining: DAILY_LIMIT - (currentCount + 1) }),
+      JSON.stringify({ explanation, source }),
       { status: 200, headers }
     );
   } catch {

@@ -21,6 +21,7 @@ export function HomePage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiExplanation, setAiExplanation] = useState('');
+  const [recommendedProviders, setRecommendedProviders] = useState([]);
 
   const computedPlan = useMemo(
     () =>
@@ -59,6 +60,46 @@ export function HomePage() {
         return;
       }
       setAiExplanation(data?.explanation || '');
+      // Fetch top-rated approved architects to recommend.
+      const { data: provs } = await supabase
+        .from('providers')
+        .select('id, town, available')
+        .eq('approved', true)
+        .eq('service', 'architect')
+        .limit(10);
+
+      if (provs && provs.length > 0) {
+        const ids = provs.map((p) => p.id);
+        const [{ data: profs }, { data: rats }] = await Promise.all([
+          supabase.from('profiles').select('id, full_name').in('id', ids),
+          supabase.from('ratings').select('provider_id, stars').in('provider_id', ids),
+        ]);
+        const nameMap = new Map((profs || []).map((p) => [p.id, p.full_name]));
+        const ratMap = new Map();
+        for (const r of rats || []) {
+          const prev = ratMap.get(r.provider_id) || { sum: 0, count: 0 };
+          prev.sum += Number(r.stars) || 0;
+          prev.count += 1;
+          ratMap.set(r.provider_id, prev);
+        }
+        const ranked = provs
+          .map((p) => {
+            const st = ratMap.get(p.id);
+            const avg = st ? st.sum / st.count : 0;
+            return {
+              id: p.id,
+              name: nameMap.get(p.id) || 'Architect',
+              town: p.town,
+              available: p.available,
+              avgRating: st ? avg.toFixed(1) : null,
+              ratingCount: st ? st.count : 0,
+              score: avg * 10 + (p.available ? 1 : 0),
+            };
+          })
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+        setRecommendedProviders(ranked);
+      }
     } catch (err) {
       setAiError(err?.message || 'Could not get AI explanation.');
     } finally {
@@ -395,6 +436,33 @@ export function HomePage() {
             <div className="ai-result-box" role="status">
               <span className="ai-badge">AI suggestion, please verify</span>
               <p className="ai-result-text">{aiExplanation}</p>
+              {recommendedProviders.length > 0 && (
+                <div className="section-gap">
+                  <strong>Top Architects for this plan:</strong>
+                  <ul className="plot-rooms-list">
+                    {recommendedProviders.map((prov) => (
+                      <li key={prov.id}>
+                        <span>
+                          {prov.name} ({prov.town})
+                          {prov.available ? ' · Available today' : ''}
+                        </span>
+                        <span>
+                          {prov.avgRating
+                            ? `★ ${prov.avgRating} (${prov.ratingCount})`
+                            : 'No ratings yet'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-block"
+                    onClick={() => navigate('/search?service=architect')}
+                  >
+                    View Architects
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

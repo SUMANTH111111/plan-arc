@@ -23,6 +23,11 @@ export function DesignPage() {
   const [plotRoadSide, setPlotRoadSide] = useState('south');
   const [plotNorthDeg, setPlotNorthDeg] = useState(0);
   const [houseStyle, setHouseStyle] = useState(DEFAULT_HOUSE_STYLE);
+  const [prevStyle, setPrevStyle] = useState(null);
+  const [stylePref, setStylePref] = useState('');
+  const [styleLoading, setStyleLoading] = useState(false);
+  const [styleError, setStyleError] = useState('');
+  const [styleOptionsAI, setStyleOptionsAI] = useState([]);
   const [show3D, setShow3D] = useState(false);
   const [aiLanguage, setAiLanguage] = useState('en');
   const [aiLoading, setAiLoading] = useState(false);
@@ -252,6 +257,46 @@ export function DesignPage() {
     }
   }
 
+  async function handleSuggestStyles() {
+    setStyleError('');
+    setStyleLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('style-house', {
+        body: { preference: stylePref.trim() },
+      });
+      if (error) {
+        setStyleError(await extractFunctionError(error, 'Could not suggest styles.'));
+        return;
+      }
+      if (data?.error) {
+        setStyleError(data.error);
+        return;
+      }
+      setStyleOptionsAI(Array.isArray(data?.options) ? data.options : []);
+    } catch (err) {
+      setStyleError(err?.message || 'Could not suggest styles.');
+    } finally {
+      setStyleLoading(false);
+    }
+  }
+
+  function applyStyleOption(opt) {
+    setPrevStyle(houseStyle);
+    setHouseStyle({
+      wallColor: opt.wallColor,
+      roofType: opt.roofType,
+      roofColor: opt.roofColor,
+      windowStyle: opt.windowStyle,
+      material: opt.material,
+    });
+  }
+
+  function handleUndoStyle() {
+    if (!prevStyle) return;
+    setHouseStyle(prevStyle);
+    setPrevStyle(null);
+  }
+
   return (
     <main className="page-shell home-shell">
       <section className="home-intro">
@@ -416,6 +461,63 @@ export function DesignPage() {
             <Suspense fallback={<p className="field-hint">Loading 3D view...</p>}>
               <House3DView model={houseModel} />
             </Suspense>
+          )}
+        </div>
+
+        <div className="build-options-block">
+          <h3 className="sub-heading">Style with AI (Groq · fixed list, sizes never change)</h3>
+          <div className="field">
+            <label htmlFor="style-pref">Mood or preference (optional)</label>
+            <input
+              id="style-pref"
+              type="text"
+              maxLength={200}
+              value={stylePref}
+              onChange={(e) => setStylePref(e.target.value)}
+              placeholder="e.g. Cool and minimal, easy to clean"
+              disabled={styleLoading}
+            />
+          </div>
+          <div className="house3d-actions section-gap">
+            <button
+              type="button"
+              className="btn btn-secondary fp-pdf-btn"
+              onClick={handleSuggestStyles}
+              disabled={styleLoading}
+            >
+              {styleLoading ? 'Suggesting...' : 'Suggest 3 Styles'}
+            </button>
+            {prevStyle && (
+              <button
+                type="button"
+                className="btn btn-secondary fp-pdf-btn"
+                onClick={handleUndoStyle}
+              >
+                Undo Style
+              </button>
+            )}
+          </div>
+          {styleError && (
+            <div className="alert alert-error section-gap" role="alert">
+              {styleError}
+            </div>
+          )}
+          {styleOptionsAI.length > 0 && (
+            <div className="build-options-grid section-gap">
+              {styleOptionsAI.map((opt) => (
+                <button
+                  key={opt.name}
+                  type="button"
+                  className="concept-plan-item"
+                  onClick={() => applyStyleOption(opt)}
+                >
+                  <span className="concept-plan-title">{opt.name}</span>
+                  <span className="field-hint">
+                    Wall: {opt.wallColor} · Roof: {opt.roofType} ({opt.roofColor}) · {opt.material}
+                  </span>
+                </button>
+              ))}
+            </div>
           )}
         </div>
 

@@ -3,7 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
 import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
-import { listProviderPhotos, listProviderVideos } from '../lib/photos';
+import {
+  extractYouTubeId,
+  getYouTubeEmbedUrl,
+  getYouTubeThumbnail,
+  listProviderPhotos,
+} from '../lib/photos';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -30,6 +35,7 @@ export function SearchPage({ userId }) {
   const [requestError, setRequestError] = useState('');
   const [requestSuccessId, setRequestSuccessId] = useState(null);
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState('');
+  const [playingVideoKey, setPlayingVideoKey] = useState('');
 
   useEffect(() => {
     const paramService = searchParams.get('service') || '';
@@ -44,7 +50,7 @@ export function SearchPage({ userId }) {
 
     const { data: providerRows, error: providersError } = await supabase
       .from('providers')
-      .select('id, service, town, about, approved, available')
+      .select('id, service, town, about, approved, available, youtube_urls')
       .eq('approved', true)
       .order('town', { ascending: true });
 
@@ -77,9 +83,8 @@ export function SearchPage({ userId }) {
       (profileRows || []).map((row) => [row.id, row])
     );
 
-    const [photoLists, videoLists, ratingsRes] = await Promise.all([
+    const [photoLists, ratingsRes] = await Promise.all([
       Promise.all(providerRows.map((row) => listProviderPhotos(row.id))),
-      Promise.all(providerRows.map((row) => listProviderVideos(row.id))),
       supabase
         .from('ratings')
         .select('provider_id, stars')
@@ -97,12 +102,16 @@ export function SearchPage({ userId }) {
     const merged = providerRows.map((row, index) => {
       const profile = profileMap.get(row.id);
       const stats = ratingStats.get(row.id);
+      const youtubeIds = (Array.isArray(row.youtube_urls) ? row.youtube_urls : [])
+        .map((url) => extractYouTubeId(url))
+        .filter(Boolean)
+        .slice(0, 2);
       return {
         ...row,
         full_name: profile?.full_name || text.search.unnamedProvider,
         phone: profile?.phone || '',
         photos: photoLists[index] || [],
-        videos: videoLists[index] || [],
+        youtubeIds,
         ratingAvg: stats ? (stats.sum / stats.count).toFixed(1) : null,
         ratingCount: stats ? stats.count : 0,
       };
@@ -365,17 +374,42 @@ export function SearchPage({ userId }) {
                     ))}
                   </div>
                 )}
-                {provider.videos && provider.videos.length > 0 && (
-                  <div className="video-strip" aria-label="Work videos">
-                    {provider.videos.map((video) => (
-                      <video
-                        key={video.path}
-                        src={video.url}
-                        controls
-                        preload="metadata"
-                        className="video-strip-player"
-                      />
-                    ))}
+                {provider.youtubeIds && provider.youtubeIds.length > 0 && (
+                  <div className="video-strip" aria-label="YouTube work tours">
+                    {provider.youtubeIds.map((ytId) => {
+                      const key = `${provider.id}-${ytId}`;
+                      const isPlaying = playingVideoKey === key;
+                      return (
+                        <div key={key} className="yt-card">
+                          {isPlaying ? (
+                            <iframe
+                              src={getYouTubeEmbedUrl(ytId)}
+                              title={`${provider.full_name} work tour`}
+                              className="yt-iframe"
+                              allow="autoplay; encrypted-media; picture-in-picture"
+                              allowFullScreen
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              className="yt-thumb-btn"
+                              onClick={() => setPlayingVideoKey(key)}
+                              aria-label={`Play ${provider.full_name} video tour`}
+                            >
+                              <img
+                                src={getYouTubeThumbnail(ytId)}
+                                alt={`${provider.full_name} video thumbnail`}
+                                className="yt-thumb-img"
+                                loading="lazy"
+                              />
+                              <span className="yt-play-badge" aria-hidden="true">
+                                ▶ Play video
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
                 {provider.phone ? (

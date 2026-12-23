@@ -25,6 +25,13 @@ export function RequestsPage({ profile }) {
   const [confirmAcceptQuoteId, setConfirmAcceptQuoteId] = useState(null);
   const [updatingQuoteId, setUpdatingQuoteId] = useState(null);
 
+  // Rating state (user, after done)
+  const [ratingsByRequest, setRatingsByRequest] = useState({});
+  const [ratingStars, setRatingStars] = useState({});
+  const [ratingComments, setRatingComments] = useState({});
+  const [ratingSendingId, setRatingSendingId] = useState(null);
+  const [ratingErrorByReq, setRatingErrorByReq] = useState({});
+
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     setLoadError('');
@@ -62,8 +69,20 @@ export function RequestsPage({ profile }) {
         grouped[q.request_id].push(q);
       }
       setQuotesByRequest(grouped);
+
+      const { data: ratingRows } = await supabase
+        .from('ratings')
+        .select('request_id, provider_id, stars, comment')
+        .in('request_id', requestIds);
+
+      const nextRatings = {};
+      for (const r of ratingRows || []) {
+        nextRatings[r.request_id] = r;
+      }
+      setRatingsByRequest(nextRatings);
     } else {
       setQuotesByRequest({});
+      setRatingsByRequest({});
     }
 
     // For providers, fetch sender name & phone for active (sent/accepted) requests.
@@ -123,6 +142,53 @@ export function RequestsPage({ profile }) {
         item.id === data.id ? { ...item, status: data.status } : item
       )
     );
+  }
+
+  async function handleSubmitRating(event, req) {
+    event.preventDefault();
+    const stars = Number(ratingStars[req.id] || 0);
+    const comment = (ratingComments[req.id] || '').trim();
+
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+      setRatingErrorByReq((prev) => ({
+        ...prev,
+        [req.id]: text.requests.ratings.starsRequired,
+      }));
+      return;
+    }
+
+    if (comment.length > 300) {
+      setRatingErrorByReq((prev) => ({
+        ...prev,
+        [req.id]: text.requests.ratings.commentTooLong,
+      }));
+      return;
+    }
+
+    setRatingErrorByReq((prev) => ({ ...prev, [req.id]: '' }));
+    setRatingSendingId(req.id);
+
+    const { data, error } = await supabase
+      .from('ratings')
+      .insert({
+        request_id: req.id,
+        provider_id: req.provider_id,
+        stars,
+        comment,
+      })
+      .select('request_id, provider_id, stars, comment')
+      .single();
+
+    setRatingSendingId(null);
+    if (error) {
+      setRatingErrorByReq((prev) => ({
+        ...prev,
+        [req.id]: error.message || text.requests.ratings.submitError,
+      }));
+      return;
+    }
+
+    setRatingsByRequest((prev) => ({ ...prev, [req.id]: data }));
   }
 
   function openQuoteForm(requestId) {
@@ -518,6 +584,92 @@ export function RequestsPage({ profile }) {
                       </form>
                     )}
                   </>
+                )}
+
+                {!isClient && req.status === 'done' && (
+                  <div className="rating-box">
+                    {ratingsByRequest[req.id] ? (
+                      <div className="rating-summary">
+                        <span className="rating-summary-label">
+                          {text.requests.ratings.ratedLabel}:{' '}
+                          <strong>★ {ratingsByRequest[req.id].stars}/5</strong>
+                        </span>
+                        {ratingsByRequest[req.id].comment && (
+                          <p className="rating-summary-comment">
+                            {ratingsByRequest[req.id].comment}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <form
+                        className="request-inline-form"
+                        onSubmit={(e) => handleSubmitRating(e, req)}
+                      >
+                        <p className="rating-form-title">
+                          {text.requests.ratings.title}
+                        </p>
+                        {ratingErrorByReq[req.id] && (
+                          <div className="alert alert-error" role="alert">
+                            {ratingErrorByReq[req.id]}
+                          </div>
+                        )}
+                        <div
+                          className="star-row"
+                          role="group"
+                          aria-label={text.requests.ratings.starsLabel}
+                        >
+                          {[1, 2, 3, 4, 5].map((value) => {
+                            const selected = (ratingStars[req.id] || 0) >= value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                className={`star-btn ${selected ? 'is-selected' : ''}`}
+                                onClick={() =>
+                                  setRatingStars((prev) => ({
+                                    ...prev,
+                                    [req.id]: value,
+                                  }))
+                                }
+                                disabled={ratingSendingId === req.id}
+                                aria-label={`${value} stars`}
+                              >
+                                ★
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`rating-comment-${req.id}`}>
+                            {text.requests.ratings.commentLabel}
+                          </label>
+                          <textarea
+                            id={`rating-comment-${req.id}`}
+                            rows={2}
+                            maxLength={300}
+                            value={ratingComments[req.id] || ''}
+                            onChange={(e) =>
+                              setRatingComments((prev) => ({
+                                ...prev,
+                                [req.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={text.requests.ratings.commentPlaceholder}
+                            disabled={ratingSendingId === req.id}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-block"
+                          disabled={ratingSendingId === req.id}
+                        >
+                          {ratingSendingId === req.id
+                            ? text.requests.ratings.submittingButton
+                            : text.requests.ratings.submitButton}
+                        </button>
+                      </form>
+                    )}
+                  </div>
                 )}
               </article>
             );

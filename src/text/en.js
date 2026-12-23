@@ -210,6 +210,7 @@ export const text = {
     requestSent: 'Request sent! Check the Requests tab for updates.',
     requestRequired: 'Please describe what work you need.',
     noPhone: 'Phone number unavailable',
+    noRatings: 'No ratings yet',
   },
 
   requests: {
@@ -252,6 +253,18 @@ export const text = {
         accepted: 'Accepted',
         declined: 'Declined',
       },
+    },
+    ratings: {
+      title: 'Rate this provider',
+      starsLabel: 'Rating (1 to 5 stars)',
+      commentLabel: 'Comment (optional, max 300 characters)',
+      commentPlaceholder: 'Share how the work went...',
+      submitButton: 'Submit Rating',
+      submittingButton: 'Submitting...',
+      ratedLabel: 'Your rating',
+      starsRequired: 'Please select 1 to 5 stars.',
+      commentTooLong: 'Comment must be 300 characters or less.',
+      submitError: 'Could not submit rating.',
     },
   },
 

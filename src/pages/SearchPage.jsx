@@ -76,17 +76,32 @@ export function SearchPage({ userId }) {
       (profileRows || []).map((row) => [row.id, row])
     );
 
-    const photoLists = await Promise.all(
-      providerRows.map((row) => listProviderPhotos(row.id))
-    );
+    const [photoLists, ratingsRes] = await Promise.all([
+      Promise.all(providerRows.map((row) => listProviderPhotos(row.id))),
+      supabase
+        .from('ratings')
+        .select('provider_id, stars')
+        .in('provider_id', ids),
+    ]);
+
+    const ratingStats = new Map();
+    for (const r of ratingsRes.data || []) {
+      const prev = ratingStats.get(r.provider_id) || { sum: 0, count: 0 };
+      prev.sum += Number(r.stars) || 0;
+      prev.count += 1;
+      ratingStats.set(r.provider_id, prev);
+    }
 
     const merged = providerRows.map((row, index) => {
       const profile = profileMap.get(row.id);
+      const stats = ratingStats.get(row.id);
       return {
         ...row,
         full_name: profile?.full_name || text.search.unnamedProvider,
         phone: profile?.phone || '',
         photos: photoLists[index] || [],
+        ratingAvg: stats ? (stats.sum / stats.count).toFixed(1) : null,
+        ratingCount: stats ? stats.count : 0,
       };
     });
 
@@ -319,6 +334,11 @@ export function SearchPage({ userId }) {
                   </div>
                 </div>
                 <p className="provider-town">{provider.town}</p>
+                <p className="provider-rating">
+                  {provider.ratingCount > 0
+                    ? `★ ${provider.ratingAvg} (${provider.ratingCount})`
+                    : text.search.noRatings}
+                </p>
                 {provider.about && (
                   <p className="provider-about">{provider.about}</p>
                 )}

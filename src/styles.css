@@ -1262,3 +1262,57 @@ body {
   border: 1px solid var(--border, #e2e8f0);
   background: #f8fafc;
 }
+
+/* Ratings */
+.provider-rating {
+  margin: 2px 0 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.rating-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border, #e2e8f0);
+}
+
+.rating-form-title {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.star-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.star-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: #fff;
+  color: #94a3b8;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.star-btn.is-selected {
+  color: #d97706;
+  border-color: #f59e0b;
+  background: #fef3c7;
+}
+
+.rating-summary-label {
+  font-size: 0.92rem;
+}
+
+.rating-summary-comment {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  color: #475569;
+}

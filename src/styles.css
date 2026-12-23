@@ -1896,3 +1896,134 @@ body {
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
 }
+
+/* V3 Phase 3: Projects, stages, diary, agreements, no-show */
+.bottom-nav-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.bottom-nav-5 .bottom-nav-link {
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+}
+
+.stage-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+@media (min-width: 520px) {
+  .stage-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stage-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stage-chip.is-doing {
+  border-color: var(--info-border);
+  background: var(--info-bg);
+  color: var(--info-ink);
+}
+
+.stage-chip.is-done {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.stage-status {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entry-card {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.entry-photo {
+  margin-top: 8px;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.agreement-box {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
+.agreement-terms {
+  margin: 8px 0;
+  font-size: 0.86rem;
+  white-space: pre-wrap;
+  color: var(--subtext);
+}
+
+.agreement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.agreement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.noshow-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.noshow-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.noshow-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.text-danger {
+  color: var(--danger-ink);
+}

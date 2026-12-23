@@ -24,6 +24,9 @@ export function Header({ role, onLogout, loggingOut }) {
             <NavLink to="/fix" className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}>
               {text.nav.fix}
             </NavLink>
+            <NavLink to="/projects" className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}>
+              Projects
+            </NavLink>
             <NavLink to="/requests" className={({ isActive }) => `header-nav-link ${isActive ? 'is-active' : ''}`}>
               {text.nav.requests}
             </NavLink>

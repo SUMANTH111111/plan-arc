@@ -32,6 +32,12 @@ export function RequestsPage({ profile }) {
   const [ratingSendingId, setRatingSendingId] = useState(null);
   const [ratingErrorByReq, setRatingErrorByReq] = useState({});
 
+  // V3 Digital Agreement & No-show reporting state
+  const [agreementsByReq, setAgreementsByReq] = useState({});
+  const [noShowsByReq, setNoShowsByReq] = useState({});
+  const [noShowReasonByReq, setNoShowReasonByReq] = useState({});
+  const [busyExtraId, setBusyExtraId] = useState(null);
+
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     setLoadError('');
@@ -80,9 +86,30 @@ export function RequestsPage({ profile }) {
         nextRatings[r.request_id] = r;
       }
       setRatingsByRequest(nextRatings);
+
+      // Load optional V3 agreements & no-show reports (ignore if migration not run yet).
+      const [{ data: agRows }, { data: nsRows }] = await Promise.all([
+        supabase
+          .from('agreements')
+          .select('id, request_id, terms_text, amount_rupees, user_accepted, provider_accepted, locked, paid_confirmed, received_confirmed, status')
+          .in('request_id', requestIds),
+        supabase
+          .from('no_show_reports')
+          .select('request_id, reason')
+          .in('request_id', requestIds)
+          .eq('reporter_id', profile.id),
+      ]);
+      const nextAg = {};
+      for (const a of agRows || []) nextAg[a.request_id] = a;
+      setAgreementsByReq(nextAg);
+      const nextNs = {};
+      for (const n of nsRows || []) nextNs[n.request_id] = n;
+      setNoShowsByReq(nextNs);
     } else {
       setQuotesByRequest({});
       setRatingsByRequest({});
+      setAgreementsByReq({});
+      setNoShowsByReq({});
     }
 
     // For providers, fetch sender name & phone for active (sent/accepted) requests.
@@ -189,6 +216,85 @@ export function RequestsPage({ profile }) {
     }
 
     setRatingsByRequest((prev) => ({ ...prev, [req.id]: data }));
+  }
+
+  async function handleCreateAgreement(req) {
+    setActionError('');
+    setBusyExtraId(req.id);
+    const acceptedQuote = (quotesByRequest[req.id] || []).find((q) => q.status === 'accepted');
+    const amount = acceptedQuote ? Number(acceptedQuote.price) || 0 : 0;
+    const termsText = [
+      `Demo Work Agreement (not legally checked)`,
+      `Scope: ${req.details}`,
+      `Agreed Amount: ₹${amount.toLocaleString('en-IN')}`,
+      `Both sides confirm scope, timeline, and direct payment terms before starting work.`,
+    ].join('\n');
+
+    const { data, error } = await supabase
+      .from('agreements')
+      .insert({
+        request_id: req.id,
+        terms_text: termsText,
+        amount_rupees: amount,
+        user_accepted: !isClient,
+        provider_accepted: isClient,
+      })
+      .select('id, request_id, terms_text, amount_rupees, user_accepted, provider_accepted, locked, paid_confirmed, received_confirmed, status')
+      .single();
+
+    setBusyExtraId(null);
+    if (error) {
+      setActionError(error.message || 'Could not create agreement.');
+      return;
+    }
+    setAgreementsByReq((prev) => ({ ...prev, [req.id]: data }));
+  }
+
+  async function handleUpdateAgreement(reqId, patch) {
+    const current = agreementsByReq[reqId];
+    if (!current) return;
+    setActionError('');
+    setBusyExtraId(reqId);
+    const nextUser = patch.user_accepted ?? current.user_accepted;
+    const nextProvider = patch.provider_accepted ?? current.provider_accepted;
+    const payload = {
+      ...patch,
+      locked: current.locked || (nextUser && nextProvider),
+    };
+    const { data, error } = await supabase
+      .from('agreements')
+      .update(payload)
+      .eq('id', current.id)
+      .select('id, request_id, terms_text, amount_rupees, user_accepted, provider_accepted, locked, paid_confirmed, received_confirmed, status')
+      .single();
+
+    setBusyExtraId(null);
+    if (error) {
+      setActionError(error.message || 'Could not update agreement.');
+      return;
+    }
+    setAgreementsByReq((prev) => ({ ...prev, [reqId]: data }));
+  }
+
+  async function handleReportNoShow(reqId) {
+    const reason = (noShowReasonByReq[reqId] || '').trim();
+    if (reason.length < 3) {
+      setActionError('Please enter a short reason for the no-show report.');
+      return;
+    }
+    setActionError('');
+    setBusyExtraId(reqId);
+    const { data, error } = await supabase
+      .from('no_show_reports')
+      .insert({ request_id: reqId, reporter_id: profile.id, reason })
+      .select('request_id, reason')
+      .single();
+    setBusyExtraId(null);
+    if (error) {
+      setActionError(error.message || 'Could not submit no-show report.');
+      return;
+    }
+    setNoShowsByReq((prev) => ({ ...prev, [reqId]: data }));
   }
 
   function openQuoteForm(requestId) {
@@ -669,6 +775,122 @@ export function RequestsPage({ profile }) {
                         </button>
                       </form>
                     )}
+                  </div>
+                )}
+
+                {(req.status === 'accepted' || req.status === 'done') && (
+                  <div className="agreement-box">
+                    <div className="build-option-top">
+                      <strong>Digital Agreement</strong>
+                      <span className="reference-pill">Demo, not legally checked</span>
+                    </div>
+                    {agreementsByReq[req.id] ? (
+                      (() => {
+                        const ag = agreementsByReq[req.id];
+                        const myAccepted = isClient ? ag.provider_accepted : ag.user_accepted;
+                        return (
+                          <div className="agreement-body">
+                            <p className="agreement-terms">{ag.terms_text}</p>
+                            <div className="agreement-meta">
+                              <span>User accepted: {ag.user_accepted ? 'Yes' : 'No'}</span>
+                              <span>Provider accepted: {ag.provider_accepted ? 'Yes' : 'No'}</span>
+                              <span>Locked: {ag.locked ? 'Yes' : 'No'}</span>
+                              <span>Status: {ag.status.toUpperCase()}</span>
+                              <span>Paid: {ag.paid_confirmed ? 'Confirmed' : 'Pending'}</span>
+                              <span>Received: {ag.received_confirmed ? 'Confirmed' : 'Pending'}</span>
+                            </div>
+                            <div className="agreement-actions">
+                              {!ag.locked && !myAccepted && (
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  disabled={busyExtraId === req.id}
+                                  onClick={() =>
+                                    handleUpdateAgreement(
+                                      req.id,
+                                      isClient ? { provider_accepted: true } : { user_accepted: true }
+                                    )
+                                  }
+                                >
+                                  Accept & Lock
+                                </button>
+                              )}
+                              {!isClient && ag.locked && !ag.paid_confirmed && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  disabled={busyExtraId === req.id}
+                                  onClick={() => handleUpdateAgreement(req.id, { paid_confirmed: true })}
+                                >
+                                  Mark Paid
+                                </button>
+                              )}
+                              {isClient && ag.locked && !ag.received_confirmed && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  disabled={busyExtraId === req.id}
+                                  onClick={() => handleUpdateAgreement(req.id, { received_confirmed: true })}
+                                >
+                                  Confirm Received
+                                </button>
+                              )}
+                              {ag.status !== 'disputed' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  disabled={busyExtraId === req.id}
+                                  onClick={() => handleUpdateAgreement(req.id, { status: 'disputed' })}
+                                >
+                                  Mark Disputed
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-block section-gap"
+                        disabled={busyExtraId === req.id}
+                        onClick={() => handleCreateAgreement(req)}
+                      >
+                        Create Agreement (Template)
+                      </button>
+                    )}
+
+                    <div className="noshow-box">
+                      {noShowsByReq[req.id] ? (
+                        <p className="field-hint">
+                          No-show reported: {noShowsByReq[req.id].reason}
+                        </p>
+                      ) : (
+                        <div className="noshow-form">
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={noShowReasonByReq[req.id] || ''}
+                            onChange={(e) =>
+                              setNoShowReasonByReq((prev) => ({
+                                ...prev,
+                                [req.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Report no-show reason (optional)"
+                            disabled={busyExtraId === req.id}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={busyExtraId === req.id}
+                            onClick={() => handleReportNoShow(req.id)}
+                          >
+                            Report no-show
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
               </article>

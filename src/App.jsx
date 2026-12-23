@@ -10,6 +10,7 @@ import { FixPage } from './pages/FixPage';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
 import { PlanDetailPage } from './pages/PlanDetailPage';
+import { ProjectsPage } from './pages/ProjectsPage';
 import { ProviderPage } from './pages/ProviderPage';
 import { RequestsPage } from './pages/RequestsPage';
 import { SearchPage } from './pages/SearchPage';
@@ -250,6 +251,16 @@ export default function App() {
           element={
             profile.role === 'user' ? (
               <FixPage />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/projects"
+          element={
+            profile.role === 'user' ? (
+              <ProjectsPage profile={profile} />
             ) : (
               <Navigate to={homePath} replace />
             )

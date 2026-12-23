@@ -4,9 +4,9 @@ import { collapseSpaces } from '../lib/normalize';
 import {
   buildPhotoPath,
   compressImageUnder1MB,
-  extractYouTubeId,
   listProviderPhotos,
   MAX_WORK_PHOTOS,
+  parseVideoLink,
   WORK_PHOTOS_BUCKET,
 } from '../lib/photos';
 import { supabase } from '../lib/supabase';
@@ -165,12 +165,12 @@ export function ProviderPage({ profile }) {
     const rawUrls = [youtubeUrl1.trim(), youtubeUrl2.trim()].filter(Boolean);
     const normalizedUrls = [];
     for (const raw of rawUrls) {
-      const id = extractYouTubeId(raw);
-      if (!id) {
+      const parsed = parseVideoLink(raw);
+      if (!parsed) {
         setFormError(text.provider.videos.invalidUrl);
         return;
       }
-      normalizedUrls.push(`https://www.youtube.com/watch?v=${id}`);
+      normalizedUrls.push(parsed.normalizedUrl);
     }
 
     setSaving(true);

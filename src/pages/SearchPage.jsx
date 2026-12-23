@@ -3,12 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
 import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
-import {
-  extractYouTubeId,
-  getYouTubeEmbedUrl,
-  getYouTubeThumbnail,
-  listProviderPhotos,
-} from '../lib/photos';
+import { listProviderPhotos, parseVideoLink } from '../lib/photos';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -102,8 +97,8 @@ export function SearchPage({ userId }) {
     const merged = providerRows.map((row, index) => {
       const profile = profileMap.get(row.id);
       const stats = ratingStats.get(row.id);
-      const youtubeIds = (Array.isArray(row.youtube_urls) ? row.youtube_urls : [])
-        .map((url) => extractYouTubeId(url))
+      const videoItems = (Array.isArray(row.youtube_urls) ? row.youtube_urls : [])
+        .map((url) => parseVideoLink(url))
         .filter(Boolean)
         .slice(0, 2);
       return {
@@ -111,7 +106,7 @@ export function SearchPage({ userId }) {
         full_name: profile?.full_name || text.search.unnamedProvider,
         phone: profile?.phone || '',
         photos: photoLists[index] || [],
-        youtubeIds,
+        videoItems,
         ratingAvg: stats ? (stats.sum / stats.count).toFixed(1) : null,
         ratingCount: stats ? stats.count : 0,
       };
@@ -374,16 +369,16 @@ export function SearchPage({ userId }) {
                     ))}
                   </div>
                 )}
-                {provider.youtubeIds && provider.youtubeIds.length > 0 && (
-                  <div className="video-strip" aria-label="YouTube work tours">
-                    {provider.youtubeIds.map((ytId) => {
-                      const key = `${provider.id}-${ytId}`;
+                {provider.videoItems && provider.videoItems.length > 0 && (
+                  <div className="video-strip" aria-label="Video work tours">
+                    {provider.videoItems.map((video) => {
+                      const key = `${provider.id}-${video.type}-${video.id}`;
                       const isPlaying = playingVideoKey === key;
                       return (
                         <div key={key} className="yt-card">
                           {isPlaying ? (
                             <iframe
-                              src={getYouTubeEmbedUrl(ytId)}
+                              src={video.embedUrl}
                               title={`${provider.full_name} work tour`}
                               className="yt-iframe"
                               allow="autoplay; encrypted-media; picture-in-picture"
@@ -396,14 +391,18 @@ export function SearchPage({ userId }) {
                               onClick={() => setPlayingVideoKey(key)}
                               aria-label={`Play ${provider.full_name} video tour`}
                             >
-                              <img
-                                src={getYouTubeThumbnail(ytId)}
-                                alt={`${provider.full_name} video thumbnail`}
-                                className="yt-thumb-img"
-                                loading="lazy"
-                              />
+                              {video.thumbnailUrl ? (
+                                <img
+                                  src={video.thumbnailUrl}
+                                  alt={`${provider.full_name} video thumbnail`}
+                                  className="yt-thumb-img"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="yt-thumb-img drive-placeholder" />
+                              )}
                               <span className="yt-play-badge" aria-hidden="true">
-                                ▶ Play video
+                                ▶ Play {video.type === 'drive' ? 'Drive video' : 'video'}
                               </span>
                             </button>
                           )}

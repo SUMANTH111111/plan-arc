@@ -178,12 +178,12 @@ export const text = {
       empty: 'No work photos uploaded yet.',
     },
     videos: {
-      title: 'YouTube Video Tours (optional)',
-      hint: 'Add up to 2 YouTube links showing your work.',
-      link1Label: 'YouTube link 1',
-      link2Label: 'YouTube link 2',
-      placeholder: 'https://www.youtube.com/watch?v=...',
-      invalidUrl: 'Please enter a valid YouTube link (youtube.com or youtu.be).',
+      title: 'Video Tours (optional)',
+      hint: 'Add up to 2 YouTube or Google Drive video links showing your work.',
+      link1Label: 'Video link 1 (YouTube or Drive)',
+      link2Label: 'Video link 2 (YouTube or Drive)',
+      placeholder: 'https://www.youtube.com/watch?v=... or https://drive.google.com/file/d/...',
+      invalidUrl: 'Please enter a valid YouTube or Google Drive link.',
     },
   },
 

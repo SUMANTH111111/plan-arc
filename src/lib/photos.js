@@ -56,6 +56,56 @@ export function getYouTubeEmbedUrl(id) {
   return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`;
 }
 
+export function extractGoogleDriveId(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (host !== 'drive.google.com') return null;
+
+    let id = null;
+    const fileMatch = parsed.pathname.match(/^\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (fileMatch) {
+      id = fileMatch[1];
+    } else if (parsed.pathname === '/open' || parsed.pathname === '/uc') {
+      id = parsed.searchParams.get('id');
+    }
+
+    return id && /^[a-zA-Z0-9_-]{10,}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseVideoLink(rawUrl) {
+  const ytId = extractYouTubeId(rawUrl);
+  if (ytId) {
+    return {
+      type: 'youtube',
+      id: ytId,
+      normalizedUrl: `https://www.youtube.com/watch?v=${ytId}`,
+      thumbnailUrl: getYouTubeThumbnail(ytId),
+      embedUrl: getYouTubeEmbedUrl(ytId),
+    };
+  }
+
+  const driveId = extractGoogleDriveId(rawUrl);
+  if (driveId) {
+    return {
+      type: 'drive',
+      id: driveId,
+      normalizedUrl: `https://drive.google.com/file/d/${driveId}/view`,
+      thumbnailUrl: null,
+      embedUrl: `https://drive.google.com/file/d/${driveId}/preview`,
+    };
+  }
+
+  return null;
+}
+
 function loadImage(file) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);

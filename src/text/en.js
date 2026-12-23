@@ -177,6 +177,21 @@ export const text = {
       deleteError: 'Could not delete photo.',
       empty: 'No work photos uploaded yet.',
     },
+    videos: {
+      title: 'Work Videos',
+      publicNotice: 'Videos are public and visible to all home builders.',
+      countHint: '{count} of 2 videos uploaded (MP4, WebM, or MOV, max 20 MB each).',
+      uploadButton: 'Add video tour',
+      uploadingButton: 'Uploading video...',
+      deleteButton: 'Delete',
+      deletingButton: 'Deleting...',
+      limitReached: 'Maximum 2 videos reached. Delete one to add another.',
+      invalidType: 'Please choose an MP4, WebM, or MOV video.',
+      tooLarge: 'Video must be 20 MB or smaller.',
+      uploadError: 'Could not upload video.',
+      deleteError: 'Could not delete video.',
+      empty: 'No work videos uploaded yet.',
+    },
   },
 
   search: {

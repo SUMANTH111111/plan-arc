@@ -5,16 +5,29 @@ export const MAX_WORK_PHOTOS = 6;
 export const MAX_PHOTO_BYTES = 1024 * 1024; // 1 MB
 export const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+export const MAX_WORK_VIDEOS = 2;
+export const MAX_VIDEO_BYTES = 20 * 1024 * 1024; // 20 MB
+export const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
 const EXT_BY_MIME = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
 };
 
 export function buildPhotoPath(providerId, mimeType) {
   const ext = EXT_BY_MIME[mimeType] || 'jpg';
   const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   return `${providerId}/${unique}.${ext}`;
+}
+
+export function buildVideoPath(providerId, mimeType) {
+  const ext = EXT_BY_MIME[mimeType] || 'mp4';
+  const unique = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${providerId}/video-${unique}.${ext}`;
 }
 
 function loadImage(file) {
@@ -101,8 +114,41 @@ export async function listProviderPhotos(providerId) {
   }
 
   return data
-    .filter((item) => item.name && !item.name.startsWith('.'))
+    .filter(
+      (item) =>
+        item.name && !item.name.startsWith('.') && !item.name.startsWith('video-')
+    )
     .slice(0, MAX_WORK_PHOTOS)
+    .map((item) => {
+      const path = `${providerId}/${item.name}`;
+      const { data: urlData } = supabase.storage
+        .from(WORK_PHOTOS_BUCKET)
+        .getPublicUrl(path);
+      return {
+        name: item.name,
+        path,
+        url: urlData.publicUrl,
+      };
+    });
+}
+
+export async function listProviderVideos(providerId) {
+  if (!providerId) return [];
+
+  const { data, error } = await supabase.storage
+    .from(WORK_PHOTOS_BUCKET)
+    .list(providerId, {
+      limit: 20,
+      sortBy: { column: 'created_at', order: 'desc' },
+    });
+
+  if (error || !data) {
+    return [];
+  }
+
+  return data
+    .filter((item) => item.name && item.name.startsWith('video-'))
+    .slice(0, MAX_WORK_VIDEOS)
     .map((item) => {
       const path = `${providerId}/${item.name}`;
       const { data: urlData } = supabase.storage

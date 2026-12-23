@@ -2,10 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StateMessage } from '../components/StateMessage';
 import { collapseSpaces } from '../lib/normalize';
 import {
+  ALLOWED_VIDEO_TYPES,
   buildPhotoPath,
+  buildVideoPath,
   compressImageUnder1MB,
   listProviderPhotos,
+  listProviderVideos,
+  MAX_VIDEO_BYTES,
   MAX_WORK_PHOTOS,
+  MAX_WORK_VIDEOS,
   WORK_PHOTOS_BUCKET,
 } from '../lib/photos';
 import { supabase } from '../lib/supabase';
@@ -32,6 +37,12 @@ export function ProviderPage({ profile }) {
   const [deletingPhotoPath, setDeletingPhotoPath] = useState('');
   const [photoError, setPhotoError] = useState('');
   const fileInputRef = useRef(null);
+
+  const [videos, setVideos] = useState([]);
+  const [videoUploading, setVideoUploading] = useState(false);
+  const [deletingVideoPath, setDeletingVideoPath] = useState('');
+  const [videoError, setVideoError] = useState('');
+  const videoInputRef = useRef(null);
 
   const fetchProvider = useCallback(async () => {
     setLoading(true);
@@ -70,8 +81,12 @@ export function ProviderPage({ profile }) {
   }, [fetchProvider]);
 
   const fetchPhotos = useCallback(async () => {
-    const items = await listProviderPhotos(profile.id);
-    setPhotos(items);
+    const [photoItems, videoItems] = await Promise.all([
+      listProviderPhotos(profile.id),
+      listProviderVideos(profile.id),
+    ]);
+    setPhotos(photoItems);
+    setVideos(videoItems);
   }, [profile.id]);
 
   useEffect(() => {
@@ -134,6 +149,66 @@ export function ProviderPage({ profile }) {
       setPhotos((prev) => prev.filter((item) => item.path !== path));
     } finally {
       setDeletingPhotoPath('');
+    }
+  }
+
+  async function handleVideoUpload(event) {
+    const file = event.target.files?.[0];
+    if (videoInputRef.current) {
+      videoInputRef.current.value = '';
+    }
+    if (!file) return;
+
+    setVideoError('');
+    if (videos.length >= MAX_WORK_VIDEOS) {
+      setVideoError(text.provider.videos.limitReached);
+      return;
+    }
+    if (!ALLOWED_VIDEO_TYPES.includes(file.type)) {
+      setVideoError(text.provider.videos.invalidType);
+      return;
+    }
+    if (file.size > MAX_VIDEO_BYTES) {
+      setVideoError(text.provider.videos.tooLarge);
+      return;
+    }
+
+    setVideoUploading(true);
+    try {
+      const path = buildVideoPath(profile.id, file.type);
+      const { error } = await supabase.storage
+        .from(WORK_PHOTOS_BUCKET)
+        .upload(path, file, { contentType: file.type, upsert: false });
+
+      if (error) {
+        setVideoError(error.message || text.provider.videos.uploadError);
+        return;
+      }
+
+      await fetchPhotos();
+    } catch (err) {
+      setVideoError(err?.message || text.provider.videos.uploadError);
+    } finally {
+      setVideoUploading(false);
+    }
+  }
+
+  async function handleVideoDelete(path) {
+    setVideoError('');
+    setDeletingVideoPath(path);
+    try {
+      const { error } = await supabase.storage
+        .from(WORK_PHOTOS_BUCKET)
+        .remove([path]);
+
+      if (error) {
+        setVideoError(error.message || text.provider.videos.deleteError);
+        return;
+      }
+
+      setVideos((prev) => prev.filter((item) => item.path !== path));
+    } finally {
+      setDeletingVideoPath('');
     }
   }
 
@@ -397,6 +472,75 @@ export function ProviderPage({ profile }) {
                   {deletingPhotoPath === photo.path
                     ? text.provider.photos.deletingButton
                     : text.provider.photos.deleteButton}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card section-gap">
+        <div className="page-header-row">
+          <h2 className="section-title">{text.provider.videos.title}</h2>
+          <span className="field-hint">
+            {videos.length}/{MAX_WORK_VIDEOS}
+          </span>
+        </div>
+
+        <p className="field-hint">{text.provider.videos.publicNotice}</p>
+        <p className="field-hint">
+          {text.provider.videos.countHint.replace('{count}', String(videos.length))}
+        </p>
+
+        {videoError && (
+          <div className="alert alert-error" role="alert">
+            {videoError}
+          </div>
+        )}
+
+        <div className="photo-upload-row">
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime"
+            onChange={handleVideoUpload}
+            disabled={videoUploading || videos.length >= MAX_WORK_VIDEOS}
+            className="visually-hidden"
+            id="work-video-input"
+          />
+          <label
+            htmlFor="work-video-input"
+            className={`btn btn-secondary btn-block ${
+              videoUploading || videos.length >= MAX_WORK_VIDEOS ? 'is-disabled' : ''
+            }`}
+          >
+            {videoUploading
+              ? text.provider.videos.uploadingButton
+              : text.provider.videos.uploadButton}
+          </label>
+        </div>
+
+        {videos.length === 0 ? (
+          <p className="field-hint">{text.provider.videos.empty}</p>
+        ) : (
+          <div className="video-list">
+            {videos.map((video) => (
+              <div key={video.path} className="video-card-item">
+                <video
+                  src={video.url}
+                  controls
+                  preload="metadata"
+                  className="video-player"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary photo-delete-btn"
+                  disabled={deletingVideoPath === video.path}
+                  onClick={() => handleVideoDelete(video.path)}
+                >
+                  {deletingVideoPath === video.path
+                    ? text.provider.videos.deletingButton
+                    : text.provider.videos.deleteButton}
                 </button>
               </div>
             ))}

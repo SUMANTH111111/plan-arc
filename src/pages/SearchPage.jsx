@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
 import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
-import { listProviderPhotos } from '../lib/photos';
+import { listProviderPhotos, listProviderVideos } from '../lib/photos';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -29,6 +29,7 @@ export function SearchPage({ userId }) {
   const [requestSending, setRequestSending] = useState(false);
   const [requestError, setRequestError] = useState('');
   const [requestSuccessId, setRequestSuccessId] = useState(null);
+  const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState('');
 
   useEffect(() => {
     const paramService = searchParams.get('service') || '';
@@ -76,8 +77,9 @@ export function SearchPage({ userId }) {
       (profileRows || []).map((row) => [row.id, row])
     );
 
-    const [photoLists, ratingsRes] = await Promise.all([
+    const [photoLists, videoLists, ratingsRes] = await Promise.all([
       Promise.all(providerRows.map((row) => listProviderPhotos(row.id))),
+      Promise.all(providerRows.map((row) => listProviderVideos(row.id))),
       supabase
         .from('ratings')
         .select('provider_id, stars')
@@ -100,6 +102,7 @@ export function SearchPage({ userId }) {
         full_name: profile?.full_name || text.search.unnamedProvider,
         phone: profile?.phone || '',
         photos: photoLists[index] || [],
+        videos: videoLists[index] || [],
         ratingAvg: stats ? (stats.sum / stats.count).toFixed(1) : null,
         ratingCount: stats ? stats.count : 0,
       };
@@ -345,12 +348,32 @@ export function SearchPage({ userId }) {
                 {provider.photos && provider.photos.length > 0 && (
                   <div className="photo-strip" aria-label="Work photos">
                     {provider.photos.map((photo) => (
-                      <img
+                      <button
                         key={photo.path}
-                        src={photo.url}
-                        alt={`${provider.full_name} work`}
-                        className="photo-strip-img"
-                        loading="lazy"
+                        type="button"
+                        className="photo-strip-btn"
+                        onClick={() => setZoomedPhotoUrl(photo.url)}
+                        aria-label={`View ${provider.full_name} work photo`}
+                      >
+                        <img
+                          src={photo.url}
+                          alt={`${provider.full_name} work`}
+                          className="photo-strip-img"
+                          loading="lazy"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {provider.videos && provider.videos.length > 0 && (
+                  <div className="video-strip" aria-label="Work videos">
+                    {provider.videos.map((video) => (
+                      <video
+                        key={video.path}
+                        src={video.url}
+                        controls
+                        preload="metadata"
+                        className="video-strip-player"
                       />
                     ))}
                   </div>
@@ -425,6 +448,34 @@ export function SearchPage({ userId }) {
             ))}
           </div>
         </>
+      )}
+      {zoomedPhotoUrl && (
+        <div
+          className="lightbox-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Work photo preview"
+          onClick={() => setZoomedPhotoUrl('')}
+        >
+          <div
+            className="lightbox-content"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="lightbox-close"
+              onClick={() => setZoomedPhotoUrl('')}
+              aria-label="Close photo"
+            >
+              ×
+            </button>
+            <img
+              src={zoomedPhotoUrl}
+              alt="Work photo zoomed"
+              className="lightbox-img"
+            />
+          </div>
+        </div>
       )}
     </main>
   );

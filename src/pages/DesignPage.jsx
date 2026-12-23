@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FloorPlan2D } from '../components/FloorPlan2D';
 import { useLanguage } from '../context/LanguageContext';
@@ -7,6 +7,8 @@ import { buildHouseModel, DEFAULT_HOUSE_STYLE } from '../lib/houseModel';
 import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan, generateBuildOptions } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
+
+const House3DView = lazy(() => import('../components/House3DView'));
 
 export function DesignPage() {
   const navigate = useNavigate();
@@ -21,6 +23,7 @@ export function DesignPage() {
   const [plotRoadSide, setPlotRoadSide] = useState('south');
   const [plotNorthDeg, setPlotNorthDeg] = useState(0);
   const [houseStyle, setHouseStyle] = useState(DEFAULT_HOUSE_STYLE);
+  const [show3D, setShow3D] = useState(false);
   const [aiLanguage, setAiLanguage] = useState('en');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -396,6 +399,24 @@ export function DesignPage() {
         <div className="build-options-block">
           <h3 className="sub-heading">2D Draft Floor Plan (to scale)</h3>
           <FloorPlan2D model={houseModel} />
+        </div>
+
+        <div className="build-options-block">
+          <div className="page-header-row">
+            <h3 className="sub-heading">3D View (Interactive)</h3>
+            <button
+              type="button"
+              className="btn btn-secondary fp-pdf-btn"
+              onClick={() => setShow3D((prev) => !prev)}
+            >
+              {show3D ? 'Hide 3D View' : 'Open 3D View'}
+            </button>
+          </div>
+          {show3D && (
+            <Suspense fallback={<p className="field-hint">Loading 3D view...</p>}>
+              <House3DView model={houseModel} />
+            </Suspense>
+          )}
         </div>
 
         <div className="build-options-block">

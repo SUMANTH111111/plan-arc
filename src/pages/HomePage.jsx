@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan } from '../lib/plotCalculator';
@@ -34,8 +34,71 @@ export function HomePage() {
   const [snapError, setSnapError] = useState('');
   const [snapResult, setSnapResult] = useState(null);
   const [snapSelectedService, setSnapSelectedService] = useState('architect');
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
 
   const hasSafetyHazard = HAZARD_REGEX.test(snapNote);
+
+  function stopCamera() {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+    setCameraOpen(false);
+  }
+
+  useEffect(() => () => stopCamera(), []);
+
+  async function handleOpenCamera() {
+    setCameraError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('Camera is not supported in this browser. Please upload a photo.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+      requestAnimationFrame(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      });
+    } catch {
+      setCameraError('Could not access camera. Please allow permission or upload a photo.');
+    }
+  }
+
+  function handleCapturePhoto() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          const file = new File([blob], `snap-${Date.now()}.jpg`, {
+            type: 'image/jpeg',
+          });
+          setSnapFile(file);
+        }
+        stopCamera();
+      },
+      'image/jpeg',
+      0.9
+    );
+  }
 
   const computedPlan = useMemo(
     () =>
@@ -576,7 +639,53 @@ export function HomePage() {
               onChange={(e) => setSnapFile(e.target.files?.[0] || null)}
               disabled={snapLoading}
             />
+            {snapFile && (
+              <span className="field-hint">Selected: {snapFile.name}</span>
+            )}
           </div>
+
+          {!cameraOpen ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-block"
+              onClick={handleOpenCamera}
+              disabled={snapLoading}
+            >
+              Take Photo with Camera
+            </button>
+          ) : (
+            <div className="camera-box">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className="camera-preview"
+              />
+              <div className="camera-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleCapturePhoto}
+                >
+                  Capture Photo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={stopCamera}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
+          {cameraError && (
+            <div className="alert alert-error" role="alert">
+              {cameraError}
+            </div>
+          )}
 
           <div className="field">
             <label htmlFor="snap-note">Short note (optional)</label>

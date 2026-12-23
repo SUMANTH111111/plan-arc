@@ -1458,8 +1458,9 @@ body {
   gap: 8px 14px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid var(--border, #e2e8f0);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
   font-size: 0.9rem;
   margin-bottom: 10px;
 }
@@ -1494,8 +1495,9 @@ body {
 .ai-result-box {
   padding: 12px;
   border-radius: 10px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(147, 197, 253, 0.35);
+  color: #f8fafc;
 }
 
 .ai-badge {

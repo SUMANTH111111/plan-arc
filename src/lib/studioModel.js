@@ -614,6 +614,240 @@ export function resizeRoomWithSharedWall(state, action) {
   return { state: nextState, error: null, changed: true, changes };
 }
 
+function normalizeRoomName(str) {
+  return String(str || '')
+    .replace(/\(\s*f\s*\d+\s*\)/gi, '')
+    .replace(/\(\s*floor\s*\d+\s*\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+function formatItemChoice(item) {
+  const tag = `(F${item.floor + 1})`;
+  return item.label.includes(tag) ? item.label : `${item.label} ${tag}`;
+}
+
+/**
+ * Matches items by id or normalized name (ignoring case and floor suffixes like "(F2)").
+ * When roomsOnly is true, only matches rooms/stairs so doors/windows are never picked by mistake.
+ */
+export function findMatchingItems(state, { id, label, floor, roomsOnly = false } = {}) {
+  const pool = roomsOnly
+    ? state.items.filter((i) => i.kind === 'room' || i.kind === 'stairs')
+    : state.items;
+
+  if (id) {
+    const byId = pool.filter((i) => i.id === id);
+    if (byId.length > 0) return byId;
+  }
+
+  const normTarget = normalizeRoomName(label);
+  if (!normTarget) return [];
+
+  const filtered =
+    floor !== undefined && floor !== null
+      ? pool.filter((i) => i.floor === Number(floor))
+      : pool;
+
+  const exact = filtered.filter((i) => normalizeRoomName(i.label) === normTarget);
+  if (exact.length > 0) return exact;
+
+  return filtered.filter((i) => normalizeRoomName(i.label).includes(normTarget));
+}
+
+function inferRoomTypeFromLabel(label, fallback = 'other') {
+  const s = String(label || '').toLowerCase();
+  if (s.includes('living') || s.includes('hall') || s.includes('lounge')) return 'living';
+  if (s.includes('kitchen')) return 'kitchen';
+  if (s.includes('bed')) return 'bedroom';
+  if (s.includes('bath') || s.includes('toilet') || s.includes('wash')) return 'bath';
+  if (s.includes('passage') || s.includes('corridor')) return 'passage';
+  if (s.includes('stair')) return 'stairs';
+  return fallback;
+}
+
+/**
+ * Replaces an existing room in-place: the new room inherits the old room's floor,
+ * position, and size, keeps a valid door, and validates overlap/setback strictly.
+ */
+export function replaceRoomInState(state, action) {
+  const matches = findMatchingItems(state, {
+    id: action.id,
+    label: action.label,
+    floor: action.floor,
+    roomsOnly: true,
+  });
+
+  if (matches.length === 0) {
+    const doorMatches = findMatchingItems(state, { label: action.label, floor: action.floor });
+    if (doorMatches.length > 0 && doorMatches.every((i) => i.kind === 'door' || i.kind === 'window')) {
+      return {
+        state,
+        error: `No room named "${action.label}" found (only "${doorMatches.map(formatItemChoice).join(', ')}" exists). Deleting or replacing a room will not delete only its door.`,
+      };
+    }
+    return {
+      state,
+      error: `No room named "${action.label || action.id || 'unknown'}" found to replace.`,
+    };
+  }
+
+  if (matches.length > 1) {
+    return {
+      state,
+      error: `More than one room matches "${action.label}": ${matches.map(formatItemChoice).join(', ')}. Please specify which one.`,
+    };
+  }
+
+  const oldRoom = matches[0];
+  const newLabel =
+    typeof action.newLabel === 'string' && action.newLabel.trim()
+      ? action.newLabel.trim().slice(0, 32)
+      : 'New Room';
+  const newRoomType =
+    action.roomType && ROOM_COLORS_BY_TYPE[action.roomType]
+      ? action.roomType
+      : inferRoomTypeFromLabel(newLabel, 'other');
+  const newColor =
+    typeof action.color === 'string'
+      ? action.color
+      : ROOM_COLORS_BY_TYPE[newRoomType] || '#F1F5F9';
+
+  const newRoom = {
+    ...oldRoom,
+    kind: newRoomType === 'stairs' ? 'stairs' : 'room',
+    roomType: newRoomType === 'stairs' ? undefined : newRoomType,
+    label: newLabel,
+    color: newColor,
+  };
+
+  const err = validateStudioItem(state, newRoom, oldRoom.id);
+  if (err) return { state, error: err };
+
+  // Keep existing doors/windows; remove old room's interior starter furniture.
+  const nextItems = state.items
+    .filter((item) => {
+      if (item.id === oldRoom.id) return true;
+      if (item.kind === 'furniture' && item.floor === oldRoom.floor) {
+        const fcx = item.x + item.w / 2;
+        const fcz = item.z + item.d / 2;
+        const insideOld =
+          fcx >= oldRoom.x &&
+          fcx <= oldRoom.x + oldRoom.w &&
+          fcz >= oldRoom.z &&
+          fcz <= oldRoom.z + oldRoom.d;
+        if (insideOld) return false;
+      }
+      return true;
+    })
+    .map((item) => (item.id === oldRoom.id ? newRoom : item));
+
+  // Ensure the replacement room has a valid door touching its perimeter.
+  const hasDoor = nextItems.some((item) => {
+    if (item.kind !== 'door' || item.floor !== newRoom.floor) return false;
+    const dcx = item.x + item.w / 2;
+    const dcz = item.z + item.d / 2;
+    const onH =
+      dcx >= newRoom.x - 0.5 &&
+      dcx <= newRoom.x + newRoom.w + 0.5 &&
+      (Math.abs(dcz - newRoom.z) <= 0.9 || Math.abs(dcz - (newRoom.z + newRoom.d)) <= 0.9);
+    const onV =
+      dcz >= newRoom.z - 0.5 &&
+      dcz <= newRoom.z + newRoom.d + 0.5 &&
+      (Math.abs(dcx - newRoom.x) <= 0.9 || Math.abs(dcx - (newRoom.x + newRoom.w)) <= 0.9);
+    return onH || onV;
+  });
+
+  if (!hasDoor) {
+    const doorW = Math.min(3, round1(newRoom.w * 0.55));
+    const centerZ = state.plotL / 2;
+    const placeAtTop = newRoom.z + newRoom.d / 2 > centerZ;
+    const doorZ = placeAtTop ? newRoom.z : round1(newRoom.z + newRoom.d);
+    nextItems.push({
+      id: `door-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'door',
+      label: `${newLabel} Door`,
+      floor: newRoom.floor,
+      x: round1(newRoom.x + (newRoom.w - doorW) / 2),
+      z: round1(doorZ - 0.35),
+      w: doorW,
+      d: 0.7,
+      h: 7,
+      rot: 0,
+      color: '#1B4B8F',
+    });
+  }
+
+  return {
+    state: { ...state, items: nextItems },
+    error: null,
+    changed: true,
+    changes: [
+      {
+        label: `${oldRoom.label} → ${newLabel}`,
+        oldW: oldRoom.w,
+        oldD: oldRoom.d,
+        newW: newRoom.w,
+        newD: newRoom.d,
+      },
+    ],
+  };
+}
+
+/**
+ * Applies a list of actions all-or-nothing: if ANY step fails, returns the
+ * original state completely unchanged with a clear error message.
+ */
+export function applyStudioActionsAtomic(state, actions) {
+  if (!Array.isArray(actions) || actions.length === 0) {
+    return { state, error: 'No edit actions provided.', changed: false, applied: [] };
+  }
+
+  let draft = state;
+  const applied = [];
+  let anyChanged = false;
+
+  for (let i = 0; i < actions.length; i += 1) {
+    const act = actions[i];
+    const res = applyStudioAction(draft, act);
+    if (res.error) {
+      return {
+        state,
+        error: `Step ${i + 1} (${act?.label || act?.type || 'edit'}) failed: ${res.error} Nothing was changed.`,
+        changed: false,
+        applied: [],
+        failedStep: i + 1,
+      };
+    }
+    if (res.changed) {
+      draft = res.state;
+      anyChanged = true;
+      if (res.changes && res.changes.length > 0) {
+        applied.push(
+          ...res.changes.map((c) => `${c.label} (${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft)`)
+        );
+      } else if (act.type === 'add') {
+        applied.push(act.label || act.kind);
+      } else if (act.type === 'update') {
+        applied.push(`Updated ${act.label || 'item'}`);
+      } else if (act.type === 'delete') {
+        applied.push(`Deleted ${act.label || 'item'}`);
+      } else if (act.type === 'toggleRoof') {
+        applied.push(`Roof ${draft.roofOn ? 'ON' : 'OFF'}`);
+      } else {
+        applied.push(`Updated ${act.type}`);
+      }
+    }
+  }
+
+  if (!anyChanged) {
+    return { state, error: 'No items were changed.', changed: false, applied: [] };
+  }
+
+  return { state: draft, error: null, changed: true, applied };
+}
+
 export function applyStudioAction(state, action) {
   if (!action || typeof action !== 'object') {
     return { state, error: 'Invalid action.' };
@@ -621,6 +855,10 @@ export function applyStudioAction(state, action) {
 
   if (action.type === 'resizeRoom') {
     return resizeRoomWithSharedWall(state, action);
+  }
+
+  if (action.type === 'replaceRoom') {
+    return replaceRoomInState(state, action);
   }
 
   if (action.type === 'toggleRoof') {
@@ -675,23 +913,70 @@ export function applyStudioAction(state, action) {
   }
 
   if (action.type === 'delete') {
-    const targetLabel = String(action.label || '').toLowerCase();
-    const nextItems = state.items.filter(
-      (i) => i.id !== action.id && (!targetLabel || i.label.toLowerCase() !== targetLabel)
-    );
-    if (nextItems.length === state.items.length) {
+    // Prevent deleting only a door when user asked to delete a room by name.
+    const matches = findMatchingItems(state, {
+      id: action.id,
+      label: action.label,
+      floor: action.floor,
+      roomsOnly: action.kind === 'room',
+    });
+
+    if (matches.length === 0) {
       return { state, error: `Item "${action.label || action.id || 'unknown'}" not found.` };
     }
+
+    const roomMatches = matches.filter((i) => i.kind === 'room' || i.kind === 'stairs');
+    const nonRoomMatches = matches.filter((i) => i.kind !== 'room' && i.kind !== 'stairs');
+
+    if (roomMatches.length > 1) {
+      return {
+        state,
+        error: `More than one room matches "${action.label}": ${roomMatches.map(formatItemChoice).join(', ')}. Please specify which one.`,
+      };
+    }
+
+    // If only a door/window matched a name without explicitly saying "door"/"window", block accidental door-only deletion.
+    const askedDoorOrWindow =
+      action.kind === 'door' ||
+      action.kind === 'window' ||
+      /\b(door|window)\b/i.test(String(action.label || ''));
+    if (roomMatches.length === 0 && nonRoomMatches.length > 0 && !action.id && !askedDoorOrWindow) {
+      const onlyOpenings = nonRoomMatches.every((i) => i.kind === 'door' || i.kind === 'window');
+      if (onlyOpenings) {
+        return {
+          state,
+          error: `No room named "${action.label}" found (only "${nonRoomMatches.map(formatItemChoice).join(', ')}" exists). Deleting a room must not delete only its door.`,
+        };
+      }
+    }
+
+    const target = roomMatches[0] || matches[0];
+    const nextItems = state.items.filter((i) => i.id !== target.id);
     return { state: { ...state, items: nextItems }, error: null, changed: true };
   }
 
   if (action.type === 'update') {
-    const targetLabel = String(action.label || '').toLowerCase();
-    const idx = state.items.findIndex(
-      (i) => i.id === action.id || (targetLabel && i.label.toLowerCase().includes(targetLabel))
-    );
-    if (idx === -1) return { state, error: `Target item "${action.label || action.id || 'unknown'}" not found.` };
-    const current = state.items[idx];
+    const matches = findMatchingItems(state, {
+      id: action.id,
+      label: action.label,
+      floor: action.floor,
+      roomsOnly: action.kind === 'room',
+    });
+    if (matches.length === 0) {
+      return { state, error: `Target item "${action.label || action.id || 'unknown'}" not found.` };
+    }
+    if (matches.length > 1 && !action.id) {
+      const roomMatches = matches.filter((i) => i.kind === 'room' || i.kind === 'stairs');
+      if (roomMatches.length > 1) {
+        return {
+          state,
+          error: `More than one room matches "${action.label}": ${roomMatches.map(formatItemChoice).join(', ')}. Please specify which one.`,
+        };
+      }
+    }
+    const current =
+      matches.find((i) => i.kind === 'room' || i.kind === 'stairs') || matches[0];
+    const idx = state.items.findIndex((i) => i.id === current.id);
     const updated = {
       ...current,
       x: action.x !== undefined ? round1(Number(action.x)) : current.x,

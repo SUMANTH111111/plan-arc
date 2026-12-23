@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   applyStudioAction,
+  applyStudioActionsAtomic,
   buildFullHouseFromRequirements,
   createInitialStudioState,
   STUDIO_COLORS,
@@ -214,49 +215,18 @@ export function StudioPage({ profile }) {
       return;
     }
 
-    // Small edits mode: never clear scene on failure; report every added & skipped item!
-    let draft = state;
-    const added = [];
-    const skipped = [];
-    let anyChanged = false;
-
-    for (const act of pendingPlan.actions) {
-      const res = applyStudioAction(draft, act);
-      if (res.error) {
-        skipped.push(`${act.label || act.type}: ${res.error}`);
-      } else if (res.changed) {
-        draft = res.state;
-        anyChanged = true;
-        if (res.changes && res.changes.length > 0) {
-          added.push(
-            ...res.changes.map((c) => `${c.label} (${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft)`)
-          );
-        } else if (act.type === 'add') {
-          added.push(act.label || act.kind);
-        } else if (act.type === 'update') {
-          added.push(`Updated ${act.label || 'item'}`);
-        } else if (act.type === 'delete') {
-          added.push(`Deleted ${act.label || 'item'}`);
-        } else if (act.type === 'toggleRoof') {
-          added.push(`Roof ${draft.roofOn ? 'ON' : 'OFF'}`);
-        } else {
-          added.push(`Updated ${act.type}`);
-        }
-      } else {
-        skipped.push(`${act.label || act.type}: No change needed.`);
-      }
-    }
-
-    if (!anyChanged) {
-      setErrorMsg('No items were changed. Check skipped reasons below.');
+    // Small edits mode: all-or-nothing! If ANY step fails, change nothing and explain why.
+    const atomic = applyStudioActionsAtomic(state, pendingPlan.actions);
+    if (atomic.error || !atomic.changed) {
+      setErrorMsg(atomic.error || 'No items were changed. Scene kept intact.');
       setStatusMsg('');
-      setChangeReport({ added: [], skipped });
+      setChangeReport({ added: [], skipped: [atomic.error || 'No change needed.'] });
       setPendingPlan(null);
       return;
     }
 
-    commitState(draft, `Applied: ${pendingPlan.summary} (${added.length} changed)`);
-    setChangeReport({ added, skipped });
+    commitState(atomic.state, `Applied: ${pendingPlan.summary} (${atomic.applied.length} changed)`);
+    setChangeReport({ added: atomic.applied, skipped: [] });
     setPendingPlan(null);
     setPromptText('');
   }
@@ -580,19 +550,17 @@ export function StudioPage({ profile }) {
                 : `(${pendingPlan.actions.length} edit action(s))`}
             </p>
             {pendingPlan.mode === 'actions' && (() => {
-              let sim = state;
-              const lines = [];
-              for (const act of pendingPlan.actions) {
-                const r = applyStudioAction(sim, act);
-                if (r.error) lines.push(`⚠ ${act.label || act.type}: ${r.error}`);
-                else if (r.changes && r.changes.length > 0) {
-                  sim = r.state;
-                  lines.push(...r.changes.map((c) => `${c.label}: ${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft`));
-                }
+              const preview = applyStudioActionsAtomic(state, pendingPlan.actions);
+              if (preview.error) {
+                return (
+                  <p className="field-hint text-danger" style={{ margin: '6px 0 0' }}>
+                    ⚠ {preview.error}
+                  </p>
+                );
               }
-              return lines.length > 0 ? (
+              return preview.applied.length > 0 ? (
                 <ul className="field-hint" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                  {lines.map((l, idx) => <li key={idx}>{l}</li>)}
+                  {preview.applied.map((l, idx) => <li key={idx}>{l}</li>)}
                 </ul>
               ) : null;
             })()}

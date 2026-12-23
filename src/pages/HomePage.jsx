@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
+
+const HAZARD_REGEX = /\b(gas|sparks?|burning\s+smell|collapse)\b/i;
 
 const SERVICE_CARDS = [
   { key: 'architect', part: text.home.parts.architect },
@@ -22,6 +25,17 @@ export function HomePage() {
   const [aiError, setAiError] = useState('');
   const [aiExplanation, setAiExplanation] = useState('');
   const [recommendedProviders, setRecommendedProviders] = useState([]);
+
+  // Snap & Find state
+  const [snapFile, setSnapFile] = useState(null);
+  const [snapNote, setSnapNote] = useState('');
+  const [snapConsent, setSnapConsent] = useState(false);
+  const [snapLoading, setSnapLoading] = useState(false);
+  const [snapError, setSnapError] = useState('');
+  const [snapResult, setSnapResult] = useState(null);
+  const [snapSelectedService, setSnapSelectedService] = useState('architect');
+
+  const hasSafetyHazard = HAZARD_REGEX.test(snapNote);
 
   const computedPlan = useMemo(
     () =>
@@ -104,6 +118,73 @@ export function HomePage() {
       setAiError(err?.message || 'Could not get AI explanation.');
     } finally {
       setAiLoading(false);
+    }
+  }
+
+  async function handleSnapFind(event) {
+    event.preventDefault();
+    setSnapError('');
+    setSnapResult(null);
+
+    if (!snapFile) {
+      setSnapError('Please select or take a photo first.');
+      return;
+    }
+    if (!snapConsent) {
+      setSnapError('Please confirm consent before sending the photo.');
+      return;
+    }
+
+    setSnapLoading(true);
+    try {
+      const { blob, mimeType } = await compressImageUnder1MB(snapFile);
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || '');
+          resolve(res.split(',')[1] || '');
+        };
+        reader.onerror = () => reject(new Error('Could not read photo.'));
+        reader.readAsDataURL(blob);
+      });
+
+      const { data, error } = await supabase.functions.invoke('snap-find', {
+        body: { imageBase64: base64, mimeType, note: snapNote.trim() },
+      });
+
+      if (error) {
+        let message = error.message || 'Could not analyze photo.';
+        if (error.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) message = errBody.error;
+          } catch {
+            // ignore
+          }
+        }
+        setSnapError(message);
+        return;
+      }
+
+      if (data?.error) {
+        setSnapError(data.error);
+        return;
+      }
+
+      setSnapResult(data);
+      if (data?.service && data.service !== 'unsure') {
+        setSnapSelectedService(data.service);
+      }
+    } catch (err) {
+      if (err?.message === 'INVALID_TYPE') {
+        setSnapError('Please choose a JPEG, PNG, or WebP photo.');
+      } else if (err?.message === 'COMPRESS_FAILED') {
+        setSnapError('Could not compress photo under 1 MB.');
+      } else {
+        setSnapError(err?.message || 'Could not analyze photo.');
+      }
+    } finally {
+      setSnapLoading(false);
     }
   }
 
@@ -466,6 +547,118 @@ export function HomePage() {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="card section-gap" aria-labelledby="snap-find-heading">
+        <h2 id="snap-find-heading" className="section-title">
+          Snap &amp; Find (AI)
+        </h2>
+        <p className="field-hint">
+          Upload or take a photo of a building issue to find the right provider.
+        </p>
+
+        {hasSafetyHazard && (
+          <div className="alert alert-error" role="alert">
+            Safety warning: If you notice gas, sparks, a burning smell, or
+            structural collapse, leave the area and contact emergency services
+            immediately.
+          </div>
+        )}
+
+        <form className="form-stack" onSubmit={handleSnapFind}>
+          <div className="field">
+            <label htmlFor="snap-photo">Photo (JPEG, PNG, or WebP)</label>
+            <input
+              id="snap-photo"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={(e) => setSnapFile(e.target.files?.[0] || null)}
+              disabled={snapLoading}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="snap-note">Short note (optional)</label>
+            <input
+              id="snap-note"
+              type="text"
+              maxLength={300}
+              value={snapNote}
+              onChange={(e) => setSnapNote(e.target.value)}
+              placeholder="e.g. Water leaking near kitchen sink"
+              disabled={snapLoading}
+            />
+          </div>
+
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={snapConsent}
+              onChange={(e) => setSnapConsent(e.target.checked)}
+              disabled={snapLoading}
+            />
+            <span className="toggle-copy">
+              <span className="toggle-hint">
+                I agree that this photo goes to Google (Gemini) and may be used
+                to improve its products. Photos are not stored by PLAN ARC.
+              </span>
+            </span>
+          </label>
+
+          {snapError && (
+            <div className="alert alert-error" role="alert">
+              <p>{snapError}</p>
+              <button
+                type="submit"
+                className="btn btn-secondary"
+                disabled={snapLoading}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn btn-secondary btn-block"
+            disabled={snapLoading}
+          >
+            {snapLoading ? 'Analyzing photo...' : 'Analyze Photo (AI)'}
+          </button>
+        </form>
+
+        {snapResult && (
+          <div className="ai-result-box section-gap" role="status">
+            <span className="ai-badge">AI suggestion, please verify</span>
+            {snapResult.urgent && (
+              <p className="alert alert-error">Marked urgent — please contact a provider promptly.</p>
+            )}
+            <p className="ai-result-text">
+              <strong>Suggested:</strong> {snapResult.service} — {snapResult.reason}
+            </p>
+            <div className="field section-gap">
+              <label htmlFor="snap-confirm-service">Confirm or change service</label>
+              <select
+                id="snap-confirm-service"
+                value={snapSelectedService}
+                onChange={(e) => setSnapSelectedService(e.target.value)}
+              >
+                <option value="architect">Architect</option>
+                <option value="mason">Mason</option>
+                <option value="electrician">Electrician</option>
+                <option value="plumber">Plumber</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary btn-block"
+              onClick={() => navigate(`/search?service=${snapSelectedService}`)}
+            >
+              Find Approved Providers
+            </button>
+          </div>
+        )}
       </section>
     </main>
   );

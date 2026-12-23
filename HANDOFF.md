@@ -34,3 +34,12 @@ npm install
 npm run dev
 npm run build
 ```
+
+## Version 3 AI Features
+1. **Plan My Plot + Explain My Plan (Groq -> Gemini -> Manual fallback)**:
+   - `src/lib/plotCalculator.js` calculates plot area, built-up area, open/setback area, and room sizes in pure JS (works without AI).
+   - `supabase/functions/explain-plan/index.ts` verifies JWT, enforces 5 AI calls/user/day in `ai_usage`, and tries Groq (`GROQ_API_KEY`) -> Gemini (`GEMINI_API_KEY`) -> deterministic manual fallback in English, Telugu, or Tamil.
+   - `src/pages/HomePage.jsx` displays `"AI suggestion, please verify"` and recommends top-rated approved architects.
+2. **Snap & Find (Gemini)**:
+   - `supabase/functions/snap-find/index.ts` verifies JWT, enforces 5 AI calls/user/day in `ai_usage`, validates image type/size (<1 MB), and calls Gemini (`GEMINI_API_KEY`) for strict JSON (`service`, `reason`, `urgent`).
+   - `src/pages/HomePage.jsx` compresses photos under 1 MB, requires explicit Google data-use consent, shows an immediate local safety warning for gas/sparks/burning smell/collapse without depending on AI, and lets the user confirm or change the service before searching providers.

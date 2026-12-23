@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const cfApiToken = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
     const cfModel =
       Deno.env.get('CLOUDFLARE_IMG2IMG_MODEL') ||
-      '@cf/stabilityai/stable-diffusion-xl-base-1.0';
+      '@cf/black-forest-labs/flux-1-schnell';
 
     if (!cfAccountId || !cfApiToken) {
       return new Response(
@@ -102,18 +102,17 @@ Deno.serve(async (req) => {
     const prompt = `Photorealistic architectural exterior photo of this exact Indian residential house massing, ${wallColor} walls, ${roofType} roof, ${material} finish, soft natural daylight, greenery, clean road foreground, architectural photography`;
 
     const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId)}/ai/run/${cfModel}`;
+    const bodyPayload = cfModel.includes('flux-1-schnell')
+      ? { prompt, steps: 4 }
+      : { prompt, image_b64: imageBase64, strength: 0.65, num_steps: 12 };
+
     const cfRes = await fetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${cfApiToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        prompt,
-        image_b64: imageBase64,
-        strength: 0.65,
-        num_steps: 12,
-      }),
+      body: JSON.stringify(bodyPayload),
     });
 
     if (!cfRes.ok) {

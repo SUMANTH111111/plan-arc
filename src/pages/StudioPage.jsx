@@ -138,7 +138,9 @@ export function StudioPage({ profile }) {
         if (error?.context && typeof error.context.json === 'function') {
           try {
             const errBody = await error.context.json();
-            if (errBody?.error) message = errBody.error;
+            if (errBody?.error || errBody?.message) {
+              message = errBody.error || errBody.message;
+            }
           } catch {
             // ignore
           }

@@ -1,4 +1,7 @@
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { calculatePlotPlan } from '../lib/plotCalculator';
+import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
 const SERVICE_CARDS = [
@@ -10,6 +13,49 @@ const SERVICE_CARDS = [
 
 export function HomePage() {
   const navigate = useNavigate();
+  const [plotWidth, setPlotWidth] = useState(30);
+  const [plotLength, setPlotLength] = useState(40);
+  const [plotFloors, setPlotFloors] = useState(1);
+  const [plotBedrooms, setPlotBedrooms] = useState(2);
+  const [aiLanguage, setAiLanguage] = useState('en');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [aiExplanation, setAiExplanation] = useState('');
+
+  const computedPlan = useMemo(
+    () =>
+      calculatePlotPlan({
+        widthFt: plotWidth,
+        lengthFt: plotLength,
+        floors: plotFloors,
+        bedrooms: plotBedrooms,
+      }),
+    [plotWidth, plotLength, plotFloors, plotBedrooms]
+  );
+
+  async function handleExplainPlan() {
+    setAiError('');
+    setAiLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('explain-plan', {
+        body: { plan: computedPlan, language: aiLanguage },
+      });
+
+      if (error) {
+        setAiError(error.message || 'Could not get AI explanation.');
+        return;
+      }
+      if (data?.error) {
+        setAiError(data.error);
+        return;
+      }
+      setAiExplanation(data?.explanation || '');
+    } catch (err) {
+      setAiError(err?.message || 'Could not get AI explanation.');
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   function openService(serviceKey) {
     navigate(`/search?service=${serviceKey}`);
@@ -216,6 +262,133 @@ export function HomePage() {
         >
           {text.home.browseAll}
         </button>
+      </section>
+
+      <section className="card section-gap" aria-labelledby="plan-plot-heading">
+        <h2 id="plan-plot-heading" className="section-title">
+          Plan My Plot
+        </h2>
+        <p className="field-hint">
+          Calculate plot area and room sizes (works without AI).
+        </p>
+
+        <div className="plot-grid">
+          <div className="field">
+            <label htmlFor="plot-width">Width (ft)</label>
+            <input
+              id="plot-width"
+              type="number"
+              min="15"
+              max="200"
+              value={plotWidth}
+              onChange={(e) => setPlotWidth(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="plot-length">Length (ft)</label>
+            <input
+              id="plot-length"
+              type="number"
+              min="15"
+              max="200"
+              value={plotLength}
+              onChange={(e) => setPlotLength(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="plot-floors">Floors</label>
+            <select
+              id="plot-floors"
+              value={plotFloors}
+              onChange={(e) => setPlotFloors(Number(e.target.value))}
+            >
+              <option value={1}>1 Floor</option>
+              <option value={2}>2 Floors</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="plot-bedrooms">Bedrooms</label>
+            <select
+              id="plot-bedrooms"
+              value={plotBedrooms}
+              onChange={(e) => setPlotBedrooms(Number(e.target.value))}
+            >
+              <option value={1}>1 BHK</option>
+              <option value={2}>2 BHK</option>
+              <option value={3}>3 BHK</option>
+              <option value={4}>4 BHK</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="plot-summary">
+          <div>
+            <strong>Plot:</strong> {computedPlan.plotAreaSqFt} sq ft
+          </div>
+          <div>
+            <strong>Built-up:</strong> {computedPlan.totalBuiltUpSqFt} sq ft
+          </div>
+          <div>
+            <strong>Open/Setback:</strong> {computedPlan.openAreaSqFt} sq ft
+          </div>
+        </div>
+
+        <ul className="plot-rooms-list">
+          {computedPlan.rooms.map((room) => (
+            <li key={room.name}>
+              <span>{room.name}</span>
+              <span>
+                {room.areaSqFt} sq ft{room.note ? ` (${room.note})` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="ai-explain-box">
+          <div className="field">
+            <label htmlFor="ai-language">Explain in</label>
+            <select
+              id="ai-language"
+              value={aiLanguage}
+              onChange={(e) => setAiLanguage(e.target.value)}
+              disabled={aiLoading}
+            >
+              <option value="en">English</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            onClick={handleExplainPlan}
+            disabled={aiLoading}
+          >
+            {aiLoading ? 'Explaining...' : 'Explain My Plan (AI)'}
+          </button>
+
+          {aiError && (
+            <div className="alert alert-error section-gap" role="alert">
+              <p>{aiError}</p>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleExplainPlan}
+                disabled={aiLoading}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {aiExplanation && (
+            <div className="ai-result-box" role="status">
+              <span className="ai-badge">AI suggestion, please verify</span>
+              <p className="ai-result-text">{aiExplanation}</p>
+            </div>
+          )}
+        </div>
       </section>
     </main>
   );

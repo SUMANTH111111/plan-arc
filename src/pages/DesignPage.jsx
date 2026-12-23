@@ -35,6 +35,13 @@ export function DesignPage() {
   const [previewError, setPreviewError] = useState('');
   const [previewImage, setPreviewImage] = useState('');
   const [aiLanguage, setAiLanguage] = useState('en');
+
+  // Get buildable drawings state
+  const [architectsList, setArchitectsList] = useState([]);
+  const [selectedArchId, setSelectedArchId] = useState('');
+  const [drawingsSending, setDrawingsSending] = useState(false);
+  const [drawingsMsg, setDrawingsMsg] = useState('');
+  const [drawingsError, setDrawingsError] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiExplanation, setAiExplanation] = useState('');
@@ -300,6 +307,77 @@ export function DesignPage() {
     if (!prevStyle) return;
     setHouseStyle(prevStyle);
     setPrevStyle(null);
+  }
+
+  async function handleLoadArchitects() {
+    setDrawingsError('');
+    const { data: provs } = await supabase
+      .from('providers')
+      .select('id, town')
+      .eq('approved', true)
+      .eq('service', 'architect');
+    if (!provs || provs.length === 0) {
+      setArchitectsList([]);
+      setDrawingsError('No approved architects found yet.');
+      return;
+    }
+    const ids = provs.map((p) => p.id);
+    const { data: profs } = await supabase
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', ids);
+    const nameMap = new Map((profs || []).map((p) => [p.id, p.full_name]));
+    const list = provs.map((p) => ({
+      id: p.id,
+      label: `${nameMap.get(p.id) || 'Architect'} (${p.town})`,
+    }));
+    setArchitectsList(list);
+    if (list[0]) setSelectedArchId(list[0].id);
+  }
+
+  async function handleSendPlanToArchitect() {
+    setDrawingsError('');
+    setDrawingsMsg('');
+    if (!selectedArchId) {
+      setDrawingsError('Please load and select an approved architect first.');
+      return;
+    }
+    setDrawingsSending(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData?.user?.id;
+      if (!userId) {
+        setDrawingsError('Please log in first.');
+        return;
+      }
+      const details = `Buildable drawings request: ${houseModel.plot.widthFt}×${houseModel.plot.lengthFt} ft, ${houseModel.floors.length} floor(s), ${houseModel.footprint.areaSqFt} sq ft footprint, road ${houseModel.plot.roadSide}.`;
+      const { data: reqRow, error: reqErr } = await supabase
+        .from('requests')
+        .insert({
+          user_id: userId,
+          provider_id: selectedArchId,
+          details,
+        })
+        .select('id')
+        .single();
+      if (reqErr) {
+        setDrawingsError(reqErr.message || 'Could not create request.');
+        return;
+      }
+      const { error: drwErr } = await supabase.from('plan_drawings').insert({
+        request_id: reqRow.id,
+        user_id: userId,
+        provider_id: selectedArchId,
+        house_model_json: houseModel,
+      });
+      if (drwErr) {
+        setDrawingsError(drwErr.message || 'Request sent, but could not attach plan JSON (run v4_drawings.sql).');
+        return;
+      }
+      setDrawingsMsg('Draft plan sent! Check Requests to receive the architect’s private PDF.');
+    } finally {
+      setDrawingsSending(false);
+    }
   }
 
   async function handleRenderPreview() {
@@ -927,6 +1005,51 @@ export function DesignPage() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="card section-gap">
+        <h2 className="section-title">Get buildable drawings</h2>
+        <p className="field-hint">
+          Send this draft plan to an approved architect to receive private, buildable PDF drawings. Only you, that architect, and admin can open the file.
+        </p>
+        <div className="form-stack section-gap">
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            onClick={handleLoadArchitects}
+          >
+            Load Approved Architects
+          </button>
+          {architectsList.length > 0 && (
+            <div className="field">
+              <label htmlFor="draw-arch-select">Choose architect</label>
+              <select
+                id="draw-arch-select"
+                value={selectedArchId}
+                onChange={(e) => setSelectedArchId(e.target.value)}
+                disabled={drawingsSending}
+              >
+                {architectsList.map((a) => (
+                  <option key={a.id} value={a.id}>{a.label}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            onClick={handleSendPlanToArchitect}
+            disabled={drawingsSending || !selectedArchId}
+          >
+            {drawingsSending ? 'Sending draft plan...' : 'Send Draft Plan to Architect'}
+          </button>
+          {drawingsError && (
+            <div className="alert alert-error" role="alert">{drawingsError}</div>
+          )}
+          {drawingsMsg && (
+            <div className="alert alert-success" role="status">{drawingsMsg}</div>
+          )}
         </div>
       </section>
 

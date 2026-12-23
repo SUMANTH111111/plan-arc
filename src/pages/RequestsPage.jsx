@@ -38,6 +38,11 @@ export function RequestsPage({ profile }) {
   const [noShowReasonByReq, setNoShowReasonByReq] = useState({});
   const [busyExtraId, setBusyExtraId] = useState(null);
 
+  // V4 Buildable Drawings state
+  const [drawingsByReq, setDrawingsByReq] = useState({});
+  const [drawingPdfUrls, setDrawingPdfUrls] = useState({});
+  const [uploadingDrawingId, setUploadingDrawingId] = useState(null);
+
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     setLoadError('');
@@ -88,7 +93,7 @@ export function RequestsPage({ profile }) {
       setRatingsByRequest(nextRatings);
 
       // Load optional V3 agreements & no-show reports (ignore if migration not run yet).
-      const [{ data: agRows }, { data: nsRows }] = await Promise.all([
+      const [{ data: agRows }, { data: nsRows }, { data: drwRows }] = await Promise.all([
         supabase
           .from('agreements')
           .select('id, request_id, terms_text, amount_rupees, user_accepted, provider_accepted, locked, paid_confirmed, received_confirmed, status')
@@ -98,6 +103,10 @@ export function RequestsPage({ profile }) {
           .select('request_id, reason')
           .in('request_id', requestIds)
           .eq('reporter_id', profile.id),
+        supabase
+          .from('plan_drawings')
+          .select('id, request_id, house_model_json, pdf_path')
+          .in('request_id', requestIds),
       ]);
       const nextAg = {};
       for (const a of agRows || []) nextAg[a.request_id] = a;
@@ -105,11 +114,30 @@ export function RequestsPage({ profile }) {
       const nextNs = {};
       for (const n of nsRows || []) nextNs[n.request_id] = n;
       setNoShowsByReq(nextNs);
+
+      const nextDrw = {};
+      for (const d of drwRows || []) nextDrw[d.request_id] = d;
+      setDrawingsByReq(nextDrw);
+
+      const nextPdfUrls = {};
+      await Promise.all(
+        (drwRows || [])
+          .filter((d) => d.pdf_path)
+          .map(async (d) => {
+            const { data: signed } = await supabase.storage
+              .from('buildable-drawings')
+              .createSignedUrl(d.pdf_path, 3600);
+            if (signed?.signedUrl) nextPdfUrls[d.request_id] = signed.signedUrl;
+          })
+      );
+      setDrawingPdfUrls(nextPdfUrls);
     } else {
       setQuotesByRequest({});
       setRatingsByRequest({});
       setAgreementsByReq({});
       setNoShowsByReq({});
+      setDrawingsByReq({});
+      setDrawingPdfUrls({});
     }
 
     // For providers, fetch sender name & phone for active (sent/accepted) requests.
@@ -295,6 +323,50 @@ export function RequestsPage({ profile }) {
       return;
     }
     setNoShowsByReq((prev) => ({ ...prev, [reqId]: data }));
+  }
+
+  async function handleUploadDrawingPdf(reqId, file) {
+    const drw = drawingsByReq[reqId];
+    if (!drw || !file) return;
+    if (file.type !== 'application/pdf') {
+      setActionError('Please upload a PDF file only.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setActionError('PDF must be 10 MB or smaller.');
+      return;
+    }
+    setActionError('');
+    setUploadingDrawingId(reqId);
+    try {
+      const pdfPath = `${reqId}/drawing-${Date.now()}.pdf`;
+      const { error: upErr } = await supabase.storage
+        .from('buildable-drawings')
+        .upload(pdfPath, file, { contentType: 'application/pdf', upsert: false });
+      if (upErr) {
+        setActionError(upErr.message || 'Could not upload PDF.');
+        return;
+      }
+      const { data: updated, error: updErr } = await supabase
+        .from('plan_drawings')
+        .update({ pdf_path: pdfPath })
+        .eq('id', drw.id)
+        .select('id, request_id, house_model_json, pdf_path')
+        .single();
+      if (updErr) {
+        setActionError(updErr.message || 'Could not save PDF link.');
+        return;
+      }
+      setDrawingsByReq((prev) => ({ ...prev, [reqId]: updated }));
+      const { data: signed } = await supabase.storage
+        .from('buildable-drawings')
+        .createSignedUrl(pdfPath, 3600);
+      if (signed?.signedUrl) {
+        setDrawingPdfUrls((prev) => ({ ...prev, [reqId]: signed.signedUrl }));
+      }
+    } finally {
+      setUploadingDrawingId(null);
+    }
   }
 
   function openQuoteForm(requestId) {
@@ -774,6 +846,47 @@ export function RequestsPage({ profile }) {
                             : text.requests.ratings.submitButton}
                         </button>
                       </form>
+                    )}
+                  </div>
+                )}
+
+                {drawingsByReq[req.id] && (
+                  <div className="agreement-box">
+                    <div className="build-option-top">
+                      <strong>Buildable Drawings (Private PDF)</strong>
+                      <span className="reference-pill">Private</span>
+                    </div>
+                    <p className="field-hint">
+                      Only you, this architect, and admin can access this file.
+                    </p>
+                    {drawingPdfUrls[req.id] ? (
+                      <a
+                        href={drawingPdfUrls[req.id]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-primary btn-block section-gap"
+                      >
+                        Download Drawing PDF
+                      </a>
+                    ) : (
+                      <p className="field-hint">No PDF uploaded yet.</p>
+                    )}
+                    {isClient && (
+                      <div className="field section-gap">
+                        <label htmlFor={`drawing-pdf-${req.id}`}>
+                          {uploadingDrawingId === req.id ? 'Uploading PDF...' : 'Upload PDF drawing (max 10 MB)'}
+                        </label>
+                        <input
+                          id={`drawing-pdf-${req.id}`}
+                          type="file"
+                          accept="application/pdf"
+                          disabled={uploadingDrawingId === req.id}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleUploadDrawingPdf(req.id, f);
+                          }}
+                        />
+                      </div>
                     )}
                   </div>
                 )}

@@ -62,3 +62,11 @@ npm run build
    - **Digital Agreement** & **No-show reporting** (`src/pages/RequestsPage.jsx`): fixed template accepted by both then locked, paid/received confirmation, disputed status, `"Demo, not legally checked"`.
 4. **Phase 4 — Telugu & Tamil**:
    - `src/text/translations.js` + `src/context/LanguageContext.jsx` + header language switcher (`EN` / `తెలుగు` / `தமிழ்`) persisted in `localStorage`.
+
+## Version 5 — Floor Plan + 3D Master Build
+1. **Unified house data model (`6e54645`)**: `src/lib/houseModel.js` generates plot, setbacks, road side, north angle, floors, rooms, walls, doors, windows, stairs, and `unfitWarnings` from one coordinate system (feet). Both 2D SVG and 3D Three.js read from this exact model.
+2. **To-scale 2D SVG draft floor plan + PDF (`2a7c309`)**: `src/components/FloorPlan2D.jsx` renders rooms with dimensions, north arrow, road side bar, floor tabs, unfit warnings, and print-to-PDF labelled `"Draft for architect, not for construction"`.
+3. **Lazy-loaded 3D view (`9de3282`)**: `src/components/House3DView.jsx` uses `three` + `OrbitControls` loaded via `React.lazy` only when user taps **Open 3D View** (separate chunk `House3DView-*.js`). Includes touch rotate, pinch zoom, floor selector, roof on/off, screenshot capture, capped DPR (`<= 1.5`), and automatic 2D fallback if WebGL fails.
+4. **Style with AI (`f884198`)**: `supabase/functions/style-house/index.ts` (Groq) returns strict JSON validated against fixed lists (`wallColor`, `roofType`, `roofColor`, `windowStyle`, `material`). 3 options + Undo; never changes sizes.
+5. **Realistic preview (`b7891c2`)**: `supabase/functions/render-preview/index.ts` sends a 3D screenshot to Cloudflare Workers AI img2img (`@cf/stabilityai/stable-diffusion-xl-base-1.0`) with consent, JWT check, daily limit, and label `"AI mood picture"`.
+6. **Get buildable drawings**: `supabase/migrations/v4_drawings.sql` creates `public.plan_drawings` and private PDF bucket `buildable-drawings` (max 10 MB, PDF only) with RLS restricted to that user, that architect, and admin. UI added to `src/pages/DesignPage.jsx` and `src/pages/RequestsPage.jsx`. **Run `v4_drawings.sql` once in Supabase SQL Editor.**

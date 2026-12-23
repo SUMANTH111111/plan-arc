@@ -22,7 +22,8 @@
 - `src/context/LanguageContext.jsx` + `src/text/translations.js` + `src/text/en.js`
 
 ### Supabase Edge Functions (`supabase/functions/`)
-- `explain-plan`, `snap-find`, `concept-images`, `site-check`, `transcribe-voice`, `style-house`, `render-preview` (`flux-1-schnell`), `studio-prompt`, `chat-helper` (separate daily limit via `ai_chat_usage`)
+- `_shared/textAi.ts` — Shared ordered fallback: Groq (`openai/gpt-oss-20b`, `reasoning_effort: low`) → Gemini (`gemini-3.5-flash-lite`) → Cloudflare (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), 10s timeout, strict validation, privacy-safe logging
+- `explain-plan`, `snap-find`, `concept-images`, `site-check`, `transcribe-voice`, `style-house`, `render-preview` (`flux-1-schnell`), `studio-prompt`, `chat-helper` (separate daily limit via `ai_chat_usage`, last 6 messages + feature summary)
 
 ### SQL Migrations to Run Once in Supabase SQL Editor
 - `supabase/migrations/v3_projects.sql`

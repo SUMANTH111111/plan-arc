@@ -2598,6 +2598,15 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.chat-privacy-note {
+  margin: 0;
+  padding: 6px 10px 4px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  border-top: 1px solid var(--border);
+  background: var(--surface-elevated);
+}
+
 .chat-input-row input {
   flex: 1;
   min-height: 38px;

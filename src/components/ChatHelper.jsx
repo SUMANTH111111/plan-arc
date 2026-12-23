@@ -29,21 +29,35 @@ export function ChatHelper({ role }) {
     const trimmed = input.trim();
     if (!trimmed || loading) return;
 
+    const history = messages.slice(-6).map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: String(m.text || '').slice(0, 300),
+    }));
+
     setMessages((prev) => [...prev, { role: 'user', text: trimmed, action: null }]);
     setInput('');
     setLoading(true);
 
     try {
       const { data, error } = await supabase.functions.invoke('chat-helper', {
-        body: { message: trimmed, language: lang },
+        body: { message: trimmed, language: lang, history },
       });
 
       if (error || data?.error) {
+        let errMessage = data?.error || error?.message || 'AI is unavailable right now';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) errMessage = errBody.error;
+          } catch {
+            // ignore JSON parse errors
+          }
+        }
         setMessages((prev) => [
           ...prev,
           {
             role: 'assistant',
-            text: data?.error || error?.message || 'Helper unavailable right now.',
+            text: errMessage,
             action: null,
           },
         ]);
@@ -54,7 +68,7 @@ export function ChatHelper({ role }) {
         ...prev,
         {
           role: 'assistant',
-          text: data.reply || 'Here you go.',
+          text: data.reply || 'AI is unavailable right now',
           action: data.action || null,
         },
       ]);
@@ -97,6 +111,13 @@ export function ChatHelper({ role }) {
               </div>
             ))}
           </div>
+          <p className="field-hint chat-privacy-note">
+            {lang === 'te'
+              ? 'సందేశాలు Groq, Google లేదా Cloudflare కు వెళ్లవచ్చు. పేరు, ఫోన్ నంబర్ లేదా ప్రైవేట్ వివరాలు రాయకండి.'
+              : lang === 'ta'
+                ? 'செய்திகள் Groq, Google அல்லது Cloudflare க்குச் செல்லலாம். பெயர், எண் அல்லது தனிப்பட்ட விவரங்களைப் பகிர வேண்டாம்.'
+                : 'Messages may go to Groq, Google or Cloudflare. Do not share names, phone numbers or private project data.'}
+          </p>
           <form className="chat-input-row" onSubmit={handleSend}>
             <input
               type="text"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { BottomNav } from './components/BottomNav';
+import { ChatHelper } from './components/ChatHelper';
 import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
 import { AdminPage } from './pages/AdminPage';
@@ -330,7 +331,10 @@ export default function App() {
         <Route path="*" element={<Navigate to={homePath} replace />} />
       </Routes>
       {(profile.role === 'user' || profile.role === 'client') && (
-        <BottomNav role={profile.role} />
+        <>
+          <BottomNav role={profile.role} />
+          <ChatHelper role={profile.role} />
+        </>
       )}
     </>
   );

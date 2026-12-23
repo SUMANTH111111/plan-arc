@@ -2358,7 +2358,7 @@ body {
 
 @media (min-width: 960px) {
   .studio-grid {
-    grid-template-columns: 240px minmax(0, 1fr) 280px;
+    grid-template-columns: 220px minmax(0, 1fr) 260px;
   }
 }
 
@@ -2374,7 +2374,7 @@ body {
 @media (min-width: 960px) {
   .studio-panel {
     display: block;
-    max-height: 540px;
+    max-height: 640px;
     overflow-y: auto;
   }
 }
@@ -2383,19 +2383,27 @@ body {
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--border);
-  background: #f1f5f9;
+  background: #eaf1f8;
 }
 
 .studio-canvas-mount {
   width: 100%;
-  height: 360px;
+  height: 380px;
   touch-action: none;
 }
 
 @media (min-width: 960px) {
   .studio-canvas-mount {
-    height: 520px;
+    height: 640px;
   }
+}
+
+.studio-report {
+  padding: 10px 14px;
+}
+
+.studio-report p {
+  margin: 2px 0;
 }
 
 .studio-item-list {

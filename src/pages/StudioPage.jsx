@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   applyStudioAction,
+  buildFullHouseFromRequirements,
   createInitialStudioState,
   STUDIO_COLORS,
   STUDIO_ITEM_TEMPLATES,
@@ -13,31 +14,36 @@ export function StudioPage({ profile }) {
   const [state, setState] = useState(() => createInitialStudioState());
   const [history, setHistory] = useState([]);
   const [future, setFuture] = useState([]);
-  const [selectedId, setSelectedId] = useState('r-living');
+  const [selectedId, setSelectedId] = useState(() => {
+    const initial = createInitialStudioState();
+    return initial.items[0]?.id || '';
+  });
   const [floorFilter, setFloorFilter] = useState('all');
   const [cameraMode, setCameraMode] = useState('orbit');
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [mobilePanel, setMobilePanel] = useState(null); // 'items' | 'settings' | null
+  const [changeReport, setChangeReport] = useState(null); // { added: [], skipped: [] }
+  const [mobilePanel, setMobilePanel] = useState(null);
 
-  // Private save state
   const [projectName, setProjectName] = useState('My 3D House Concept');
   const [saving, setSaving] = useState(false);
 
-  // Prompt editing (Phase 4: Groq JSON actions -> validate -> preview -> apply -> undo)
   const [promptText, setPromptText] = useState('');
   const [promptLoading, setPromptLoading] = useState(false);
-  const [pendingActions, setPendingActions] = useState(null);
+  const [pendingPlan, setPendingPlan] = useState(null);
 
   const selectedItem = state.items.find((i) => i.id === selectedId) || null;
 
-  const commitState = useCallback((nextState, msg = '') => {
-    setHistory((prev) => [...prev.slice(-19), state]);
-    setFuture([]);
-    setState(nextState);
-    setErrorMsg('');
-    setStatusMsg(msg);
-  }, [state]);
+  const commitState = useCallback(
+    (nextState, msg = '') => {
+      setHistory((prev) => [...prev.slice(-19), state]);
+      setFuture([]);
+      setState(nextState);
+      setErrorMsg('');
+      setStatusMsg(msg);
+    },
+    [state]
+  );
 
   function runAction(action, okMsg = '') {
     const res = applyStudioAction(state, action);
@@ -46,6 +52,7 @@ export function StudioPage({ profile }) {
       setStatusMsg('');
       return;
     }
+    if (!res.changed) return;
     commitState(res.state, okMsg);
     if (res.addedId) setSelectedId(res.addedId);
   }
@@ -70,7 +77,7 @@ export function StudioPage({ profile }) {
     setStatusMsg('Redid change.');
   }
 
-  // Load user's latest private Studio save on mount (if migration was run)
+  // Load saved scene ONLY if non-empty; otherwise keep the loaded floor plan!
   useEffect(() => {
     let active = true;
     supabase
@@ -81,11 +88,17 @@ export function StudioPage({ profile }) {
       .limit(1)
       .maybeSingle()
       .then(({ data }) => {
-        if (!active || !data?.model_json?.items) return;
-        setProjectName(data.name || 'My 3D House Concept');
-        setState(data.model_json);
+        if (!active) return;
+        const saved = data?.model_json;
+        if (saved && Array.isArray(saved.items) && saved.items.length > 0) {
+          setProjectName(data.name || 'My 3D House Concept');
+          setState({ ...saved, roofOn: Boolean(saved.roofOn) });
+          setSelectedId(saved.items[0].id);
+        }
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [profile.id]);
 
   async function handleSavePrivate() {
@@ -99,7 +112,7 @@ export function StudioPage({ profile }) {
         model_json: state,
       });
       if (error) {
-        setErrorMsg(error.message || 'Could not save (run v5_studio_and_chat.sql first).');
+        setErrorMsg(error.message || 'Could not save privately.');
         return;
       }
       setStatusMsg('Saved privately to your account.');
@@ -113,22 +126,46 @@ export function StudioPage({ profile }) {
     if (!promptText.trim()) return;
     setPromptLoading(true);
     setErrorMsg('');
-    setPendingActions(null);
+    setStatusMsg('');
+    setChangeReport(null);
+    setPendingPlan(null);
     try {
       const { data, error } = await supabase.functions.invoke('studio-prompt', {
         body: { prompt: promptText.trim(), items: state.items },
       });
       if (error || data?.error) {
-        setErrorMsg(data?.error || error?.message || 'Could not process prompt.');
+        let message = data?.error || error?.message || 'AI is unavailable right now';
+        if (error?.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) message = errBody.error;
+          } catch {
+            // ignore
+          }
+        }
+        setErrorMsg(message);
         return;
       }
+
+      if (data?.mode === 'full_house' && data.requirements) {
+        setPendingPlan({
+          mode: 'full_house',
+          summary: data.summary || 'Full house layout',
+          requirements: data.requirements,
+          source: data.source,
+        });
+        return;
+      }
+
       if (!Array.isArray(data?.actions) || data.actions.length === 0) {
-        setErrorMsg('No valid edits suggested. Try being more specific.');
+        setErrorMsg('No valid edits returned. Scene was not changed.');
         return;
       }
-      setPendingActions({
+      setPendingPlan({
+        mode: 'actions',
         summary: data.summary || 'Proposed edits',
         actions: data.actions,
+        source: data.source,
       });
     } finally {
       setPromptLoading(false);
@@ -136,19 +173,61 @@ export function StudioPage({ profile }) {
   }
 
   function handleApplyPending() {
-    if (!pendingActions) return;
-    let draft = state;
-    for (const act of pendingActions.actions) {
-      const res = applyStudioAction(draft, act);
-      if (res.error) {
-        setErrorMsg(`Blocked: ${res.error}`);
-        setPendingActions(null);
+    if (!pendingPlan) return;
+    setChangeReport(null);
+
+    if (pendingPlan.mode === 'full_house') {
+      const built = buildFullHouseFromRequirements(pendingPlan.requirements);
+      if (!built.state.items || built.state.items.length === 0) {
+        setErrorMsg('Could not generate valid rooms from those requirements. Scene unchanged.');
+        setPendingPlan(null);
         return;
       }
-      draft = res.state;
+      commitState(built.state, `Applied full house: ${built.summary}`);
+      setSelectedId(built.state.items[0].id);
+      setChangeReport({
+        added: built.state.items.filter((i) => i.kind === 'room' || i.kind === 'stairs').map((i) => i.label),
+        skipped: built.warnings || [],
+      });
+      setPendingPlan(null);
+      setPromptText('');
+      return;
     }
-    commitState(draft, `Applied: ${pendingActions.summary}`);
-    setPendingActions(null);
+
+    // Small edits mode: never clear scene on failure; report every added & skipped item!
+    let draft = state;
+    const added = [];
+    const skipped = [];
+    let anyChanged = false;
+
+    for (const act of pendingPlan.actions) {
+      const res = applyStudioAction(draft, act);
+      if (res.error) {
+        skipped.push(`${act.label || act.type}: ${res.error}`);
+      } else if (res.changed) {
+        draft = res.state;
+        anyChanged = true;
+        if (act.type === 'add') added.push(act.label || act.kind);
+        else if (act.type === 'update') added.push(`Updated ${act.label || 'item'}`);
+        else if (act.type === 'delete') added.push(`Deleted ${act.label || 'item'}`);
+        else if (act.type === 'toggleRoof') added.push(`Roof ${draft.roofOn ? 'ON' : 'OFF'}`);
+        else added.push(`Updated ${act.type}`);
+      } else {
+        skipped.push(`${act.label || act.type}: No change needed.`);
+      }
+    }
+
+    if (!anyChanged) {
+      setErrorMsg('No items were changed. Check skipped reasons below.');
+      setStatusMsg('');
+      setChangeReport({ added: [], skipped });
+      setPendingPlan(null);
+      return;
+    }
+
+    commitState(draft, `Applied: ${pendingPlan.summary} (${added.length} changed)`);
+    setChangeReport({ added, skipped });
+    setPendingPlan(null);
     setPromptText('');
   }
 
@@ -168,10 +247,17 @@ export function StudioPage({ profile }) {
           </button>
           <button
             type="button"
-            className="fp-tab-btn"
-            onClick={() => runAction({ type: 'toggleRoof' }, 'Toggled roof.')}
+            className={`fp-tab-btn ${state.roofOn ? 'is-active' : ''}`}
+            onClick={() => runAction({ type: 'toggleRoof' }, `Roof turned ${state.roofOn ? 'OFF' : 'ON'}.`)}
           >
             Roof: {state.roofOn ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            className="fp-tab-btn"
+            onClick={() => commitState(createInitialStudioState(), 'Reset to default floor plan.')}
+          >
+            Reset Plan
           </button>
           <select
             className="lang-select"
@@ -196,14 +282,13 @@ export function StudioPage({ profile }) {
         </div>
       </div>
 
-      {/* Phone panel toggles */}
       <div className="studio-mobile-toggles">
         <button
           type="button"
           className={`fp-tab-btn ${mobilePanel === 'items' ? 'is-active' : ''}`}
           onClick={() => setMobilePanel((p) => (p === 'items' ? null : 'items'))}
         >
-          Items
+          Items ({state.items.length})
         </button>
         <button
           type="button"
@@ -217,19 +302,33 @@ export function StudioPage({ profile }) {
       {errorMsg && <div className="alert alert-error studio-msg" role="alert">{errorMsg}</div>}
       {statusMsg && <div className="alert alert-success studio-msg" role="status">{statusMsg}</div>}
 
+      {changeReport && (changeReport.added.length > 0 || changeReport.skipped.length > 0) && (
+        <div className="card studio-msg studio-report">
+          {changeReport.added.length > 0 && (
+            <p className="field-hint">
+              <strong>Changed/Added:</strong> {changeReport.added.join(', ')}
+            </p>
+          )}
+          {changeReport.skipped.length > 0 && (
+            <p className="field-hint text-danger">
+              <strong>Skipped:</strong> {changeReport.skipped.join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="studio-grid">
-        {/* LEFT: Items panel */}
         <aside className={`card studio-panel ${mobilePanel === 'items' ? 'is-open' : ''}`}>
           <h2 className="section-title">Add Items</h2>
           <div className="studio-item-list">
             {STUDIO_ITEM_TEMPLATES.map((tpl) => (
               <button
-                key={tpl.kind}
+                key={`${tpl.kind}-${tpl.subtype || 'base'}`}
                 type="button"
                 className="fp-tab-btn studio-add-btn"
                 onClick={() =>
                   runAction(
-                    { type: 'add', kind: tpl.kind, label: tpl.label },
+                    { type: 'add', kind: tpl.kind, subtype: tpl.subtype, label: tpl.label },
                     `Added ${tpl.label}.`
                   )
                 }
@@ -255,7 +354,6 @@ export function StudioPage({ profile }) {
           </div>
         </aside>
 
-        {/* CENTRE: 3D Canvas */}
         <section className="studio-center">
           <Suspense fallback={<p className="field-hint">Loading 3D Studio...</p>}>
             <StudioCanvas
@@ -268,7 +366,6 @@ export function StudioPage({ profile }) {
           </Suspense>
         </section>
 
-        {/* RIGHT: Settings & Save */}
         <aside className={`card studio-panel ${mobilePanel === 'settings' ? 'is-open' : ''}`}>
           <h2 className="section-title">Settings</h2>
           {selectedItem ? (
@@ -395,32 +492,36 @@ export function StudioPage({ profile }) {
         </aside>
       </div>
 
-      {/* BELOW: Prompt editing box (Phase 4) */}
       <section className="card studio-prompt-bar">
         <form className="studio-prompt-form" onSubmit={handlePromptSubmit}>
           <input
             type="text"
-            maxLength={300}
+            maxLength={400}
             value={promptText}
             onChange={(e) => setPromptText(e.target.value)}
-            placeholder="Try: 'Make Kitchen sage color' or 'Turn roof off' or 'Add stairs'"
+            placeholder="Try: '30x40 2 floor 3BHK with car parking east road' OR 'Make Kitchen sage color'"
             disabled={promptLoading}
           />
           <button type="submit" className="btn btn-primary" disabled={promptLoading}>
             {promptLoading ? 'Thinking...' : 'Preview Edit'}
           </button>
         </form>
-        {pendingActions && (
+        {pendingPlan && (
           <div className="ai-result-box section-gap">
-            <span className="ai-badge">AI preview — confirm before applying</span>
+            <span className="ai-badge">
+              AI preview ({pendingPlan.source || 'AI'}) — confirm before applying
+            </span>
             <p className="ai-result-text">
-              <strong>{pendingActions.summary}</strong> ({pendingActions.actions.length} action(s))
+              <strong>{pendingPlan.summary}</strong>{' '}
+              {pendingPlan.mode === 'full_house'
+                ? '(full house placed by layout engine)'
+                : `(${pendingPlan.actions.length} edit action(s))`}
             </p>
             <div className="house3d-actions section-gap">
               <button type="button" className="btn btn-primary fp-pdf-btn" onClick={handleApplyPending}>
                 Apply Edit
               </button>
-              <button type="button" className="btn btn-secondary fp-pdf-btn" onClick={() => setPendingActions(null)}>
+              <button type="button" className="btn btn-secondary fp-pdf-btn" onClick={() => setPendingPlan(null)}>
                 Cancel
               </button>
             </div>

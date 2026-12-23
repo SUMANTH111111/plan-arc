@@ -8,10 +8,22 @@ export function RequestsPage({ profile }) {
   const isClient = profile.role === 'client';
   const [requests, setRequests] = useState([]);
   const [senderMap, setSenderMap] = useState({});
+  const [quotesByRequest, setQuotesByRequest] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const [actionError, setActionError] = useState('');
+
+  // Quote form state (provider)
+  const [quoteFormOpenId, setQuoteFormOpenId] = useState(null);
+  const [quotePrice, setQuotePrice] = useState('');
+  const [quoteNote, setQuoteNote] = useState('');
+  const [quoteSending, setQuoteSending] = useState(false);
+  const [quoteError, setQuoteError] = useState('');
+
+  // Quote accept confirmation & update state (user)
+  const [confirmAcceptQuoteId, setConfirmAcceptQuoteId] = useState(null);
+  const [updatingQuoteId, setUpdatingQuoteId] = useState(null);
 
   const fetchRequests = useCallback(async () => {
     setLoading(true);
@@ -33,6 +45,26 @@ export function RequestsPage({ profile }) {
 
     const rows = data || [];
     setRequests(rows);
+
+    if (rows.length > 0) {
+      const requestIds = rows.map((r) => r.id);
+      const { data: quoteRows } = await supabase
+        .from('quotes')
+        .select('id, request_id, price, note, status, created_at')
+        .in('request_id', requestIds)
+        .order('created_at', { ascending: false });
+
+      const grouped = {};
+      for (const q of quoteRows || []) {
+        if (!grouped[q.request_id]) {
+          grouped[q.request_id] = [];
+        }
+        grouped[q.request_id].push(q);
+      }
+      setQuotesByRequest(grouped);
+    } else {
+      setQuotesByRequest({});
+    }
 
     // For providers, fetch sender name & phone for active (sent/accepted) requests.
     if (isClient && rows.length > 0) {
@@ -93,6 +125,84 @@ export function RequestsPage({ profile }) {
     );
   }
 
+  function openQuoteForm(requestId) {
+    setQuoteFormOpenId((prev) => (prev === requestId ? null : requestId));
+    setQuotePrice('');
+    setQuoteNote('');
+    setQuoteError('');
+  }
+
+  async function handleSendQuote(event, requestId) {
+    event.preventDefault();
+    setQuoteError('');
+
+    const parsedPrice = Number(quotePrice.trim());
+    if (!Number.isInteger(parsedPrice) || parsedPrice <= 0) {
+      setQuoteError(text.requests.quotes.priceInvalid);
+      return;
+    }
+
+    const trimmedNote = quoteNote.trim();
+    if (!trimmedNote) {
+      setQuoteError(text.requests.quotes.noteRequired);
+      return;
+    }
+
+    setQuoteSending(true);
+    // Insert only request_id, price, note (DB sets status = 'sent').
+    const { data, error } = await supabase
+      .from('quotes')
+      .insert({
+        request_id: requestId,
+        price: parsedPrice,
+        note: trimmedNote,
+      })
+      .select('id, request_id, price, note, status, created_at')
+      .single();
+
+    setQuoteSending(false);
+    if (error) {
+      setQuoteError(error.message || text.common.genericError);
+      return;
+    }
+
+    setQuotesByRequest((prev) => ({
+      ...prev,
+      [requestId]: [data, ...(prev[requestId] || [])],
+    }));
+    setQuoteFormOpenId(null);
+    setQuotePrice('');
+    setQuoteNote('');
+  }
+
+  async function updateQuoteStatus(quoteId, requestId, nextStatus) {
+    setActionError('');
+    setUpdatingQuoteId(quoteId);
+
+    // Update only status.
+    const { data, error } = await supabase
+      .from('quotes')
+      .update({ status: nextStatus })
+      .eq('id', quoteId)
+      .select('id, status')
+      .single();
+
+    setUpdatingQuoteId(null);
+    setConfirmAcceptQuoteId(null);
+
+    if (error) {
+      setActionError(error.message || text.common.genericError);
+      return;
+    }
+
+    setQuotesByRequest((prev) => ({
+      ...prev,
+      [requestId]: (prev[requestId] || []).map((q) =>
+        q.id === data.id ? { ...q, status: data.status } : q
+      ),
+    }));
+  }
+
   if (loading) {
     return (
       <main className="page-shell home-shell">
@@ -149,6 +259,12 @@ export function RequestsPage({ profile }) {
             const isActiveForClient =
               isClient && (req.status === 'sent' || req.status === 'accepted');
             const sender = isActiveForClient ? senderMap[req.user_id] : null;
+            const reqQuotes = quotesByRequest[req.id] || [];
+            const hasOpenOrAcceptedQuote = reqQuotes.some(
+              (q) => q.status === 'sent' || q.status === 'accepted'
+            );
+            const canSendQuote =
+              isActiveForClient && !hasOpenOrAcceptedQuote;
 
             return (
               <article key={req.id} className="card provider-card">
@@ -241,6 +357,167 @@ export function RequestsPage({ profile }) {
                       ? text.requests.updating
                       : text.requests.cancelButton}
                   </button>
+                )}
+
+                {reqQuotes.length > 0 && (
+                  <div className="quotes-section">
+                    {reqQuotes.map((quote) => {
+                      const qStatusLabel =
+                        text.requests.quotes.status[quote.status] ||
+                        quote.status;
+                      const isQuoteUpdating = updatingQuoteId === quote.id;
+                      const isConfirming = confirmAcceptQuoteId === quote.id;
+
+                      return (
+                        <div key={quote.id} className="quote-box">
+                          <div className="provider-card-header">
+                            <span className="quote-price">
+                              ₹{Number(quote.price).toLocaleString('en-IN')}
+                            </span>
+                            <span
+                              className={`status-badge ${
+                                quote.status === 'accepted'
+                                  ? 'status-approved'
+                                  : ''
+                              }`}
+                            >
+                              {qStatusLabel}
+                            </span>
+                          </div>
+                          <p className="quote-note">{quote.note}</p>
+
+                          {!isClient && quote.status === 'sent' && (
+                            isConfirming ? (
+                              <div className="quote-confirm-box">
+                                <p className="field-hint">
+                                  {text.requests.quotes.confirmPrompt.replace(
+                                    '{price}',
+                                    Number(quote.price).toLocaleString('en-IN')
+                                  )}
+                                </p>
+                                <div className="contact-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary"
+                                    onClick={() =>
+                                      updateQuoteStatus(
+                                        quote.id,
+                                        req.id,
+                                        'accepted'
+                                      )
+                                    }
+                                    disabled={isQuoteUpdating}
+                                  >
+                                    {isQuoteUpdating
+                                      ? text.requests.updating
+                                      : text.requests.quotes.confirmAccept}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary"
+                                    onClick={() => setConfirmAcceptQuoteId(null)}
+                                    disabled={isQuoteUpdating}
+                                  >
+                                    {text.requests.quotes.confirmCancel}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="contact-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-primary"
+                                  onClick={() =>
+                                    setConfirmAcceptQuoteId(quote.id)
+                                  }
+                                  disabled={isQuoteUpdating}
+                                >
+                                  {text.requests.quotes.acceptButton}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  onClick={() =>
+                                    updateQuoteStatus(
+                                      quote.id,
+                                      req.id,
+                                      'declined'
+                                    )
+                                  }
+                                  disabled={isQuoteUpdating}
+                                >
+                                  {text.requests.quotes.declineButton}
+                                </button>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {canSendQuote && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-block admin-action-btn"
+                      onClick={() => openQuoteForm(req.id)}
+                    >
+                      {text.requests.quotes.sendButton}
+                    </button>
+
+                    {quoteFormOpenId === req.id && (
+                      <form
+                        className="request-inline-form"
+                        onSubmit={(e) => handleSendQuote(e, req.id)}
+                      >
+                        {quoteError && (
+                          <div className="alert alert-error" role="alert">
+                            {quoteError}
+                          </div>
+                        )}
+                        <div className="field">
+                          <label htmlFor={`quote-price-${req.id}`}>
+                            {text.requests.quotes.priceLabel}
+                          </label>
+                          <input
+                            id={`quote-price-${req.id}`}
+                            type="number"
+                            inputMode="numeric"
+                            min="1"
+                            step="1"
+                            value={quotePrice}
+                            onChange={(e) => setQuotePrice(e.target.value)}
+                            placeholder={text.requests.quotes.pricePlaceholder}
+                            disabled={quoteSending}
+                          />
+                        </div>
+                        <div className="field">
+                          <label htmlFor={`quote-note-${req.id}`}>
+                            {text.requests.quotes.noteLabel}
+                          </label>
+                          <textarea
+                            id={`quote-note-${req.id}`}
+                            rows={2}
+                            value={quoteNote}
+                            onChange={(e) => setQuoteNote(e.target.value)}
+                            placeholder={text.requests.quotes.notePlaceholder}
+                            disabled={quoteSending}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="btn btn-primary btn-block"
+                          disabled={quoteSending}
+                        >
+                          {quoteSending
+                            ? text.requests.quotes.sendingButton
+                            : text.requests.quotes.sendButton}
+                        </button>
+                      </form>
+                    )}
+                  </>
                 )}
               </article>
             );

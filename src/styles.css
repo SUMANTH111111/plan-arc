@@ -1152,3 +1152,36 @@ body {
   font-size: 0.96rem;
   resize: vertical;
 }
+
+.quotes-section {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quote-box {
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.quote-price {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.quote-note {
+  margin: 6px 0 0;
+  font-size: 0.94rem;
+  color: var(--subtext);
+  white-space: pre-line;
+}
+
+.quote-confirm-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}

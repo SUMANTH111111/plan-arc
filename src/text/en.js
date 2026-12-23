@@ -217,6 +217,27 @@ export const text = {
     cancelButton: 'Cancel',
     updating: 'Updating...',
     senderUnknown: 'Home Builder',
+    quotes: {
+      heading: 'Quote',
+      priceLabel: 'Price (₹ whole rupees)',
+      pricePlaceholder: 'e.g. 15000',
+      noteLabel: 'Scope / note',
+      notePlaceholder: 'What is included in this price',
+      sendButton: 'Send Quote',
+      sendingButton: 'Sending quote...',
+      priceInvalid: 'Please enter a valid whole rupee amount.',
+      noteRequired: 'Please add a short note for this quote.',
+      acceptButton: 'Accept Quote',
+      declineButton: 'Decline',
+      confirmPrompt: 'Accept this quote for ₹{price}?',
+      confirmAccept: 'Yes, Accept',
+      confirmCancel: 'Back',
+      status: {
+        sent: 'Quote Sent',
+        accepted: 'Accepted',
+        declined: 'Declined',
+      },
+    },
   },
 
   admin: {

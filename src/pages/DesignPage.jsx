@@ -29,6 +29,11 @@ export function DesignPage() {
   const [styleError, setStyleError] = useState('');
   const [styleOptionsAI, setStyleOptionsAI] = useState([]);
   const [show3D, setShow3D] = useState(false);
+  const [captured3DUrl, setCaptured3DUrl] = useState('');
+  const [previewConsent, setPreviewConsent] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [previewImage, setPreviewImage] = useState('');
   const [aiLanguage, setAiLanguage] = useState('en');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -297,6 +302,39 @@ export function DesignPage() {
     setPrevStyle(null);
   }
 
+  async function handleRenderPreview() {
+    setPreviewError('');
+    setPreviewImage('');
+    if (!captured3DUrl) {
+      setPreviewError('First tap "Use for AI Preview" inside the 3D view.');
+      return;
+    }
+    if (!previewConsent) {
+      setPreviewError('Please confirm consent before sending the screenshot to Cloudflare AI.');
+      return;
+    }
+    setPreviewLoading(true);
+    try {
+      const imageBase64 = captured3DUrl.split(',')[1] || '';
+      const { data, error } = await supabase.functions.invoke('render-preview', {
+        body: { imageBase64, style: houseStyle },
+      });
+      if (error) {
+        setPreviewError(await extractFunctionError(error, 'Could not generate AI mood picture.'));
+        return;
+      }
+      if (data?.error) {
+        setPreviewError(data.error);
+        return;
+      }
+      setPreviewImage(data?.image || '');
+    } catch (err) {
+      setPreviewError(err?.message || 'Could not generate AI mood picture.');
+    } finally {
+      setPreviewLoading(false);
+    }
+  }
+
   return (
     <main className="page-shell home-shell">
       <section className="home-intro">
@@ -459,8 +497,48 @@ export function DesignPage() {
           </div>
           {show3D && (
             <Suspense fallback={<p className="field-hint">Loading 3D view...</p>}>
-              <House3DView model={houseModel} />
+              <House3DView model={houseModel} onCapture={setCaptured3DUrl} />
             </Suspense>
+          )}
+          {captured3DUrl && (
+            <div className="build-options-block">
+              <h4 className="sub-heading">Realistic Preview (AI mood picture)</h4>
+              <img src={captured3DUrl} alt="Captured 3D screenshot" className="ref-plan-img" />
+              <label className="toggle-row section-gap">
+                <input
+                  type="checkbox"
+                  checked={previewConsent}
+                  onChange={(e) => setPreviewConsent(e.target.checked)}
+                  disabled={previewLoading}
+                />
+                <span className="toggle-copy">
+                  <span className="toggle-hint">
+                    I agree to send this 3D screenshot to Cloudflare Workers AI. Not stored by PLAN ARC.
+                  </span>
+                </span>
+              </label>
+              {previewError && (
+                <div className="alert alert-error section-gap" role="alert">
+                  {previewError}
+                </div>
+              )}
+              <button
+                type="button"
+                className="btn btn-primary btn-block section-gap"
+                onClick={handleRenderPreview}
+                disabled={previewLoading}
+              >
+                {previewLoading ? 'Rendering AI mood picture...' : 'Generate AI Mood Picture'}
+              </button>
+              {previewImage && (
+                <div className="ref-plan-card is-static section-gap">
+                  <img src={previewImage} alt="AI mood picture" className="ref-plan-img" />
+                  <div className="ref-plan-body">
+                    <span className="reference-pill">AI mood picture</span>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
         </div>
 

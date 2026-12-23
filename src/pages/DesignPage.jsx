@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { INTERIOR_IDEAS, SAMPLE_PLANS } from '../data/plans';
+import { SAMPLE_PLANS, INTERIOR_IDEAS } from '../data/plans';
+import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan, generateBuildOptions } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
@@ -24,6 +25,20 @@ export function DesignPage() {
   const [plotFilter, setPlotFilter] = useState('all');
   const [floorsFilter, setFloorsFilter] = useState('all');
   const [styleFilter, setStyleFilter] = useState('all');
+
+  // Concept pictures (Cloudflare Workers AI)
+  const [conceptStyle, setConceptStyle] = useState('Modern');
+  const [conceptLoading, setConceptLoading] = useState(false);
+  const [conceptError, setConceptError] = useState('');
+  const [conceptImages, setConceptImages] = useState([]);
+
+  // Site Check (Gemini, up to 3 land photos, never stored)
+  const [siteFiles, setSiteFiles] = useState([]);
+  const [siteNote, setSiteNote] = useState('');
+  const [siteConsent, setSiteConsent] = useState(false);
+  const [siteLoading, setSiteLoading] = useState(false);
+  const [siteError, setSiteError] = useState('');
+  const [siteReport, setSiteReport] = useState('');
 
   const filteredPlans = useMemo(
     () =>
@@ -122,6 +137,94 @@ export function DesignPage() {
       setAiError(err?.message || text.design.explainError);
     } finally {
       setAiLoading(false);
+    }
+  }
+
+  async function extractFunctionError(error, fallback) {
+    let message = error?.message || fallback;
+    if (error?.context && typeof error.context.json === 'function') {
+      try {
+        const body = await error.context.json();
+        if (body?.error) message = body.error;
+      } catch {
+        // ignore JSON parse errors
+      }
+    }
+    return message;
+  }
+
+  async function handleGenerateConcepts() {
+    setConceptError('');
+    setConceptLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('concept-images', {
+        body: {
+          floors: computedPlan.floors,
+          bedrooms: computedPlan.bedrooms,
+          style: conceptStyle,
+          parking: computedPlan.parking,
+        },
+      });
+      if (error) {
+        setConceptError(await extractFunctionError(error, 'Could not generate concept images.'));
+        return;
+      }
+      if (data?.error) {
+        setConceptError(data.error);
+        return;
+      }
+      setConceptImages(Array.isArray(data?.images) ? data.images : []);
+    } catch (err) {
+      setConceptError(err?.message || 'Could not generate concept images.');
+    } finally {
+      setConceptLoading(false);
+    }
+  }
+
+  async function handleSiteCheck(event) {
+    event.preventDefault();
+    setSiteError('');
+    setSiteReport('');
+
+    if (siteFiles.length === 0) {
+      setSiteError('Please select 1 to 3 land photos.');
+      return;
+    }
+    if (!siteConsent) {
+      setSiteError('Please confirm consent before sending photos to Google.');
+      return;
+    }
+
+    setSiteLoading(true);
+    try {
+      const encoded = [];
+      for (const file of siteFiles.slice(0, 3)) {
+        const { blob, mimeType } = await compressImageUnder1MB(file);
+        const imageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+          reader.onerror = () => reject(new Error('Could not read photo.'));
+          reader.readAsDataURL(blob);
+        });
+        encoded.push({ imageBase64, mimeType });
+      }
+
+      const { data, error } = await supabase.functions.invoke('site-check', {
+        body: { images: encoded, note: siteNote.trim() },
+      });
+      if (error) {
+        setSiteError(await extractFunctionError(error, 'Could not run site check.'));
+        return;
+      }
+      if (data?.error) {
+        setSiteError(data.error);
+        return;
+      }
+      setSiteReport(data?.report || '');
+    } catch (err) {
+      setSiteError(err?.message || 'Could not run site check.');
+    } finally {
+      setSiteLoading(false);
     }
   }
 
@@ -334,6 +437,129 @@ export function DesignPage() {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="card section-gap" aria-labelledby="concept-ai-heading">
+        <div className="page-header-row">
+          <h2 id="concept-ai-heading" className="section-title">
+            Generate 3 House Concept Pictures
+          </h2>
+          <span className="reference-pill">Concept only, not a buildable design</span>
+        </div>
+        <p className="field-hint">
+          Uses Cloudflare Workers AI (counts toward your 5/day AI limit).
+        </p>
+        <div className="field">
+          <label htmlFor="concept-style">House style</label>
+          <select
+            id="concept-style"
+            value={conceptStyle}
+            onChange={(e) => setConceptStyle(e.target.value)}
+            disabled={conceptLoading}
+          >
+            <option value="Modern">Modern</option>
+            <option value="Minimalist">Minimalist</option>
+            <option value="Traditional">Traditional</option>
+            <option value="Courtyard">Courtyard</option>
+          </select>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-block section-gap"
+          onClick={handleGenerateConcepts}
+          disabled={conceptLoading}
+        >
+          {conceptLoading ? 'Generating 3 concepts...' : 'Generate 3 Concept Pictures'}
+        </button>
+        {conceptError && (
+          <div className="alert alert-error section-gap" role="alert">
+            {conceptError}
+          </div>
+        )}
+        {conceptImages.length > 0 && (
+          <div className="ref-plans-grid section-gap">
+            {conceptImages.map((src, idx) => (
+              <div key={`concept-${idx}`} className="ref-plan-card is-static">
+                <img
+                  src={src}
+                  alt={`House concept ${idx + 1}`}
+                  className="ref-plan-img"
+                />
+                <div className="ref-plan-body">
+                  <span className="reference-pill">Concept only, not a buildable design</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card section-gap" aria-labelledby="site-check-heading">
+        <h2 id="site-check-heading" className="section-title">
+          Site Check (Land Photos)
+        </h2>
+        <p className="field-hint">
+          Upload up to 3 photos of your plot to get visible observations and what to verify with an engineer. Never calls land safe or good.
+        </p>
+        <form className="form-stack" onSubmit={handleSiteCheck}>
+          <div className="field">
+            <label htmlFor="site-photos">Land photos (max 3, JPEG/PNG/WebP)</label>
+            <input
+              id="site-photos"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              onChange={(e) => setSiteFiles(Array.from(e.target.files || []).slice(0, 3))}
+              disabled={siteLoading}
+            />
+            {siteFiles.length > 0 && (
+              <span className="field-hint">{siteFiles.length} photo(s) selected</span>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="site-note">Short note (optional)</label>
+            <input
+              id="site-note"
+              type="text"
+              maxLength={300}
+              value={siteNote}
+              onChange={(e) => setSiteNote(e.target.value)}
+              placeholder="e.g. Slight slope near back boundary"
+              disabled={siteLoading}
+            />
+          </div>
+          <label className="toggle-row">
+            <input
+              type="checkbox"
+              checked={siteConsent}
+              onChange={(e) => setSiteConsent(e.target.checked)}
+              disabled={siteLoading}
+            />
+            <span className="toggle-copy">
+              <span className="toggle-hint">
+                I agree that these photos go to Google (Gemini) and may be used to improve its products. Photos are not stored by PLAN ARC.
+              </span>
+            </span>
+          </label>
+          {siteError && (
+            <div className="alert alert-error" role="alert">
+              {siteError}
+            </div>
+          )}
+          <button
+            type="submit"
+            className="btn btn-secondary btn-block"
+            disabled={siteLoading}
+          >
+            {siteLoading ? 'Checking photos...' : 'Run Site Check (AI)'}
+          </button>
+        </form>
+        {siteReport && (
+          <div className="ai-result-box section-gap" role="status">
+            <span className="ai-badge">AI suggestion, please verify</span>
+            <p className="ai-result-text">{siteReport}</p>
+          </div>
+        )}
       </section>
 
       <section className="card section-gap" aria-labelledby="concept-plans-heading">

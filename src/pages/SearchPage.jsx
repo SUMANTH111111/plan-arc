@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { StateMessage } from '../components/StateMessage';
 import { normalizeForSearch } from '../lib/normalize';
@@ -31,6 +31,14 @@ export function SearchPage({ userId }) {
   const [requestSuccessId, setRequestSuccessId] = useState(null);
   const [zoomedPhotoUrl, setZoomedPhotoUrl] = useState('');
   const [playingVideoKey, setPlayingVideoKey] = useState('');
+
+  // Voice-to-text request state (Groq Whisper)
+  const [voiceConsent, setVoiceConsent] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const recorderRef = useRef(null);
+  const chunksRef = useRef([]);
 
   useEffect(() => {
     const paramService = searchParams.get('service') || '';
@@ -146,6 +154,7 @@ export function SearchPage({ userId }) {
   function openRequestForm(providerId) {
     setRequestOpenId((prev) => (prev === providerId ? null : providerId));
     setRequestDetails('');
+    setVoiceError('');
     setRequestError('');
     setRequestSuccessId(null);
   }
@@ -465,6 +474,90 @@ export function SearchPage({ userId }) {
                       placeholder={text.search.requestPlaceholder}
                       disabled={requestSending}
                     />
+                    <label className="toggle-row">
+                      <input
+                        type="checkbox"
+                        checked={voiceConsent}
+                        onChange={(e) => setVoiceConsent(e.target.checked)}
+                        disabled={recording || transcribing}
+                      />
+                      <span className="toggle-copy">
+                        <span className="toggle-hint">
+                          Consent: audio goes to Groq for speech-to-text. Audio is not stored. Edit text before sending.
+                        </span>
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-block"
+                      disabled={requestSending || transcribing}
+                      onClick={async () => {
+                        setVoiceError('');
+                        if (recording && recorderRef.current) {
+                          recorderRef.current.stop();
+                          setRecording(false);
+                          return;
+                        }
+                        if (!voiceConsent) {
+                          setVoiceError('Please tick consent before recording.');
+                          return;
+                        }
+                        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+                          setVoiceError('Voice recording is not supported in this browser.');
+                          return;
+                        }
+                        try {
+                          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                          const recorder = new MediaRecorder(stream);
+                          chunksRef.current = [];
+                          recorder.ondataavailable = (ev) => {
+                            if (ev.data.size > 0) chunksRef.current.push(ev.data);
+                          };
+                          recorder.onstop = async () => {
+                            stream.getTracks().forEach((t) => t.stop());
+                            const mimeType = recorder.mimeType || 'audio/webm';
+                            const blob = new Blob(chunksRef.current, { type: mimeType });
+                            setTranscribing(true);
+                            try {
+                              const audioBase64 = await new Promise((resolve, reject) => {
+                                const reader = new FileReader();
+                                reader.onload = () => resolve(String(reader.result || '').split(',')[1] || '');
+                                reader.onerror = () => reject(new Error('Could not read audio.'));
+                                reader.readAsDataURL(blob);
+                              });
+                              const { data, error } = await supabase.functions.invoke('transcribe-voice', {
+                                body: { audioBase64, mimeType },
+                              });
+                              if (error || data?.error) {
+                                setVoiceError(data?.error || error?.message || 'Could not transcribe audio.');
+                              } else if (data?.text) {
+                                setRequestDetails((prev) => (prev ? `${prev} ${data.text}` : data.text));
+                              }
+                            } catch (err) {
+                              setVoiceError(err?.message || 'Could not transcribe audio.');
+                            } finally {
+                              setTranscribing(false);
+                            }
+                          };
+                          recorderRef.current = recorder;
+                          recorder.start();
+                          setRecording(true);
+                        } catch {
+                          setVoiceError('Microphone access denied. You can type your request instead.');
+                        }
+                      }}
+                    >
+                      {transcribing
+                        ? 'Transcribing...'
+                        : recording
+                          ? 'Stop recording'
+                          : 'Record voice request'}
+                    </button>
+                    {voiceError && (
+                      <div className="alert alert-error" role="alert">
+                        {voiceError}
+                      </div>
+                    )}
                     <p className="field-hint">{text.search.requestShareNotice}</p>
                     <button
                       type="submit"

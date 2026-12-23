@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { DotHouseHero } from '../components/DotHouseHero';
 import { LogoMark } from '../components/LogoMark';
 import { SAMPLE_PLANS } from '../data/plans';
 import { text } from '../text/en';
@@ -39,10 +40,27 @@ export function LandingPage() {
 
       <main className="page-shell landing-shell">
         <section className="landing-hero">
-          <h1 className="home-title">{text.landing.heroTitle}</h1>
+          <DotHouseHero />
+          <h1 className="hero-display-title">{text.landing.heroTitle}</h1>
           <p className="home-subtitle landing-intro-copy">
             {text.landing.heroSubtitle}
           </p>
+          <div className="landing-hero-ctas">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate('/signup')}
+            >
+              {text.landing.signupCta}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/login')}
+            >
+              {text.landing.loginCta}
+            </button>
+          </div>
         </section>
 
         <section

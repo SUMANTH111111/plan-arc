@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { DotHouseHero } from '../components/DotHouseHero';
 import { text } from '../text/en';
 
 export function HomePage() {
@@ -6,8 +7,9 @@ export function HomePage() {
 
   return (
     <main className="page-shell home-shell">
-      <section className="home-intro">
-        <h1 className="home-title">{text.home.title}</h1>
+      <section className="home-intro home-hero-block">
+        <DotHouseHero compact />
+        <h1 className="hero-display-title">{text.home.title}</h1>
         <p className="home-subtitle">{text.home.subtitle}</p>
       </section>
 

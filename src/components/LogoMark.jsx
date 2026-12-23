@@ -14,21 +14,22 @@ export function LogoMark() {
         y="1.5"
         width="25"
         height="25"
-        stroke="#F5D90A"
+        rx="6"
+        stroke="#1B4B8F"
         strokeWidth="2"
       />
       <path
-        d="M6 21L14 7L22 21"
-        stroke="#FFFFFF"
+        d="M6.5 20.5L14 7.5L21.5 20.5"
+        stroke="#0F172A"
         strokeWidth="2.2"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
       <path
         d="M9.5 16.5H18.5"
-        stroke="#F5D90A"
+        stroke="#1B4B8F"
         strokeWidth="2"
-        strokeLinecap="square"
+        strokeLinecap="round"
       />
     </svg>
   );

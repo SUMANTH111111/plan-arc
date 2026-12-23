@@ -374,9 +374,253 @@ export function validateStudioItem(state, item, ignoreId = null) {
   return null;
 }
 
+const MIN_ROOM_SIZES = {
+  living: { w: 6, d: 6 },
+  kitchen: { w: 4.5, d: 5 },
+  bedroom: { w: 6, d: 6 },
+  bath: { w: 3.5, d: 4 },
+  passage: { w: 3, d: 3 },
+  stairs: { w: 3, d: 5 },
+  other: { w: 4, d: 4 },
+};
+
+function getMinRoomSize(item) {
+  if (item.kind === 'stairs') return MIN_ROOM_SIZES.stairs;
+  return MIN_ROOM_SIZES[item.roomType] || MIN_ROOM_SIZES.other;
+}
+
+/**
+ * Resizes a room by moving a shared wall with its neighbour(s) on the same floor.
+ * - Keeps plot setbacks intact (never weakens validateStudioItem).
+ * - Never leaves gaps or overlaps.
+ * - Keeps every neighbour above its minimum size.
+ * - Moves doors, windows, and furniture along with the shifted wall.
+ * - Returns { state, error, changed, changes: [{ label, oldW, oldD, newW, newD }] }.
+ */
+export function resizeRoomWithSharedWall(state, action) {
+  const targetLabel = String(action.label || '').toLowerCase();
+  const targetIdx = state.items.findIndex(
+    (i) =>
+      (i.kind === 'room' || i.kind === 'stairs') &&
+      (i.id === action.id || (targetLabel && i.label.toLowerCase().includes(targetLabel)))
+  );
+  if (targetIdx === -1) {
+    return { state, error: `Room "${action.label || action.id || 'unknown'}" not found.` };
+  }
+
+  const target = state.items[targetIdx];
+  const sameFloorSolids = state.items.filter(
+    (i) => (i.kind === 'room' || i.kind === 'stairs') && i.floor === target.floor && i.id !== target.id
+  );
+
+  // Desired growth: explicit w/d if provided, otherwise ~15% larger width (default factor = 1.15).
+  const factor = Number(action.factor) > 0 ? Number(action.factor) : 1.15;
+  let desiredGrow = 0;
+  if (action.w !== undefined && Number(action.w) !== target.w) {
+    desiredGrow = round1(Number(action.w) - target.w);
+  } else if (action.d !== undefined && Number(action.d) !== target.d) {
+    desiredGrow = round1(Number(action.d) - target.d);
+  } else {
+    desiredGrow = round1(Math.max(0.5, target.w * (factor - 1)));
+  }
+
+  if (Math.abs(desiredGrow) < 0.1) {
+    return { state, error: null, changed: false, changes: [] };
+  }
+
+  // Helper: check if two items share a full vertical edge (x coordinate matches, z overlaps fully).
+  function findVerticalNeighbour(item, side) {
+    const edgeX = side === 'west' ? item.x : item.x + item.w;
+    return sameFloorSolids.find((other) => {
+      const otherEdgeX = side === 'west' ? other.x + other.w : other.x;
+      if (Math.abs(otherEdgeX - edgeX) > 0.25) return false;
+      const overlapZ = Math.min(item.z + item.d, other.z + other.d) - Math.max(item.z, other.z);
+      return overlapZ >= Math.min(item.d, other.d) - 0.5 && other.id !== item.id;
+    });
+  }
+
+  // Try growing along the X-axis (west or east shared wall).
+  // Supports shifting an intermediate stair core into the room beyond it!
+  const candidates = [];
+  for (const side of ['west', 'east']) {
+    const immediate = findVerticalNeighbour(target, side);
+    if (!immediate) continue;
+
+    // Never shrink a bathroom below minimum or eat a passage.
+    if (immediate.roomType === 'passage') continue;
+
+    // Chain: [immediate] or [stairs, nextRoom] when stairs sits between target and nextRoom.
+    const shiftChain = [];
+    let donor = immediate;
+    if (immediate.kind === 'stairs') {
+      const beyond = findVerticalNeighbour(immediate, side);
+      if (beyond && beyond.kind === 'room' && beyond.roomType !== 'passage' && beyond.roomType !== 'bath') {
+        shiftChain.push(immediate);
+        donor = beyond;
+      }
+    }
+
+    const donorMinW = getMinRoomSize(donor).w;
+    const maxShrink = round1(donor.w - donorMinW);
+    const targetMinW = getMinRoomSize(target).w;
+
+    if (desiredGrow > 0 && maxShrink >= 0.4) {
+      candidates.push({ side, donor, shiftChain, delta: round1(Math.min(desiredGrow, maxShrink)) });
+    } else if (desiredGrow < 0 && target.w - targetMinW >= 0.4) {
+      const shrink = round1(Math.min(Math.abs(desiredGrow), target.w - targetMinW));
+      candidates.push({ side, donor, shiftChain, delta: -shrink });
+    }
+  }
+
+  if (candidates.length === 0) {
+    return {
+      state,
+      error: `Cannot resize "${target.label}": every adjacent room is already at its minimum width or no shared wall is available inside the ${state.plotW}×${state.plotL} ft setback.`,
+    };
+  }
+
+  // Prefer donor with the largest spare width (keeps small rooms comfortable).
+  candidates.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  const chosen = candidates[0];
+  const { side, donor, shiftChain, delta } = chosen;
+  // Signed shift of the moving wall(s): west side moves left (-delta) when growing; east side moves right (+delta).
+  const dir = side === 'west' ? -delta : delta;
+
+  const oldWallXs = [];
+  const wallMoveMap = []; // { oldX, newX }
+  if (side === 'west') {
+    oldWallXs.push(target.x);
+    wallMoveMap.push({ oldX: target.x, newX: round1(target.x + dir) });
+    for (const mid of shiftChain) {
+      wallMoveMap.push({ oldX: mid.x, newX: round1(mid.x + dir) });
+    }
+  } else {
+    oldWallXs.push(round1(target.x + target.w));
+    wallMoveMap.push({ oldX: round1(target.x + target.w), newX: round1(target.x + target.w + dir) });
+    for (const mid of shiftChain) {
+      wallMoveMap.push({ oldX: round1(mid.x + mid.w), newX: round1(mid.x + mid.w + dir) });
+    }
+  }
+
+  // Build updated items array
+  const movedRoomIds = new Set([target.id, donor.id, ...shiftChain.map((m) => m.id)]);
+  const nextItems = state.items.map((item) => {
+    if (item.id === target.id) {
+      return side === 'west'
+        ? { ...item, x: round1(item.x + dir), w: round1(item.w + delta) }
+        : { ...item, w: round1(item.w + delta) };
+    }
+    if (shiftChain.some((m) => m.id === item.id)) {
+      return { ...item, x: round1(item.x + dir) };
+    }
+    if (item.id === donor.id) {
+      return side === 'west'
+        ? { ...item, w: round1(item.w - delta) }
+        : { ...item, x: round1(item.x + dir), w: round1(item.w - delta) };
+    }
+    return item;
+  });
+
+  // Move any doors, windows, and furniture along with the shifted walls or clamp inside shrunk donor.
+  const updatedDonor = nextItems.find((i) => i.id === donor.id);
+  const updatedTarget = nextItems.find((i) => i.id === target.id);
+
+  const finalItems = nextItems.map((item) => {
+    if (item.floor !== target.floor || movedRoomIds.has(item.id)) return item;
+
+    if (item.kind === 'door' || item.kind === 'window') {
+      const cx = item.x + item.w / 2;
+      // Vertical door/window sitting on one of the shifted walls
+      for (const m of wallMoveMap) {
+        if (Math.abs(cx - m.oldX) < 0.75) {
+          return { ...item, x: round1(item.x + dir) };
+        }
+      }
+      // Horizontal door/window opening into the donor or target room: re-center if now near edge.
+      if (item.z + item.d >= target.z - 0.8 && item.z <= target.z + target.d + 0.8) {
+        if (cx >= donor.x && cx <= donor.x + donor.w) {
+          const clampedX = Math.max(updatedDonor.x + 0.2, Math.min(updatedDonor.x + updatedDonor.w - item.w - 0.2, item.x));
+          return { ...item, x: round1(clampedX) };
+        }
+        if (cx >= target.x && cx <= target.x + target.w) {
+          const clampedX = Math.max(updatedTarget.x + 0.2, Math.min(updatedTarget.x + updatedTarget.w - item.w - 0.2, item.x));
+          return { ...item, x: round1(clampedX) };
+        }
+      }
+      return item;
+    }
+
+    if (item.kind === 'furniture') {
+      const fcx = item.x + item.w / 2;
+      const fcz = item.z + item.d / 2;
+      // Inside donor? Keep clamped inside updated donor.
+      if (fcx >= donor.x && fcx <= donor.x + donor.w && fcz >= donor.z && fcz <= donor.z + donor.d) {
+        const maxW = Math.max(0.5, updatedDonor.w - 0.4);
+        const w = Math.min(item.w, maxW);
+        const x = Math.max(updatedDonor.x + 0.2, Math.min(updatedDonor.x + updatedDonor.w - w - 0.2, item.x));
+        return { ...item, x: round1(x), w: round1(w) };
+      }
+      // Inside target? Keep cleanly inside updated target.
+      if (fcx >= target.x && fcx <= target.x + target.w && fcz >= target.z && fcz <= target.z + target.d) {
+        const x = Math.max(updatedTarget.x + 0.2, Math.min(updatedTarget.x + updatedTarget.w - item.w - 0.2, item.x));
+        return { ...item, x: round1(x) };
+      }
+    }
+
+    return item;
+  });
+
+  const nextState = { ...state, items: finalItems };
+
+  // Strict setback & overlap validation on every moved room/stair (never weakened!).
+  for (const id of movedRoomIds) {
+    const moved = finalItems.find((i) => i.id === id);
+    if (!moved) continue;
+    const err = validateStudioItem(nextState, moved, id);
+    if (err) {
+      return { state, error: `Cannot resize "${target.label}": ${err}` };
+    }
+  }
+
+  const changes = [
+    {
+      label: target.label,
+      oldW: target.w,
+      oldD: target.d,
+      newW: updatedTarget.w,
+      newD: updatedTarget.d,
+    },
+    {
+      label: donor.label,
+      oldW: donor.w,
+      oldD: donor.d,
+      newW: updatedDonor.w,
+      newD: updatedDonor.d,
+    },
+  ];
+  for (const mid of shiftChain) {
+    const um = finalItems.find((i) => i.id === mid.id);
+    if (um) {
+      changes.push({
+        label: `${mid.label} (shifted)`,
+        oldW: mid.w,
+        oldD: mid.d,
+        newW: um.w,
+        newD: um.d,
+      });
+    }
+  }
+
+  return { state: nextState, error: null, changed: true, changes };
+}
+
 export function applyStudioAction(state, action) {
   if (!action || typeof action !== 'object') {
     return { state, error: 'Invalid action.' };
+  }
+
+  if (action.type === 'resizeRoom') {
+    return resizeRoomWithSharedWall(state, action);
   }
 
   if (action.type === 'toggleRoof') {

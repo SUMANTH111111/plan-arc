@@ -53,7 +53,14 @@ export function StudioPage({ profile }) {
       return;
     }
     if (!res.changed) return;
-    commitState(res.state, okMsg);
+    if (res.changes && res.changes.length > 0) {
+      const summary = res.changes
+        .map((c) => `${c.label}: ${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft`)
+        .join(' · ');
+      commitState(res.state, okMsg ? `${okMsg} (${summary})` : summary);
+    } else {
+      commitState(res.state, okMsg);
+    }
     if (res.addedId) setSelectedId(res.addedId);
   }
 
@@ -220,11 +227,21 @@ export function StudioPage({ profile }) {
       } else if (res.changed) {
         draft = res.state;
         anyChanged = true;
-        if (act.type === 'add') added.push(act.label || act.kind);
-        else if (act.type === 'update') added.push(`Updated ${act.label || 'item'}`);
-        else if (act.type === 'delete') added.push(`Deleted ${act.label || 'item'}`);
-        else if (act.type === 'toggleRoof') added.push(`Roof ${draft.roofOn ? 'ON' : 'OFF'}`);
-        else added.push(`Updated ${act.type}`);
+        if (res.changes && res.changes.length > 0) {
+          added.push(
+            ...res.changes.map((c) => `${c.label} (${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft)`)
+          );
+        } else if (act.type === 'add') {
+          added.push(act.label || act.kind);
+        } else if (act.type === 'update') {
+          added.push(`Updated ${act.label || 'item'}`);
+        } else if (act.type === 'delete') {
+          added.push(`Deleted ${act.label || 'item'}`);
+        } else if (act.type === 'toggleRoof') {
+          added.push(`Roof ${draft.roofOn ? 'ON' : 'OFF'}`);
+        } else {
+          added.push(`Updated ${act.type}`);
+        }
       } else {
         skipped.push(`${act.label || act.type}: No change needed.`);
       }
@@ -419,7 +436,14 @@ export function StudioPage({ profile }) {
                     min="0.5"
                     step="0.5"
                     value={selectedItem.w}
-                    onChange={(e) => runAction({ type: 'update', id: selectedItem.id, w: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const nextW = Number(e.target.value);
+                      if (selectedItem.kind === 'room') {
+                        runAction({ type: 'resizeRoom', id: selectedItem.id, w: nextW }, 'Resized room');
+                      } else {
+                        runAction({ type: 'update', id: selectedItem.id, w: nextW });
+                      }
+                    }}
                   />
                 </div>
                 <div className="field">
@@ -430,7 +454,14 @@ export function StudioPage({ profile }) {
                     min="0.5"
                     step="0.5"
                     value={selectedItem.d}
-                    onChange={(e) => runAction({ type: 'update', id: selectedItem.id, d: Number(e.target.value) })}
+                    onChange={(e) => {
+                      const nextD = Number(e.target.value);
+                      if (selectedItem.kind === 'room') {
+                        runAction({ type: 'resizeRoom', id: selectedItem.id, d: nextD }, 'Resized room');
+                      } else {
+                        runAction({ type: 'update', id: selectedItem.id, d: nextD });
+                      }
+                    }}
                   />
                 </div>
                 <div className="field">
@@ -470,6 +501,24 @@ export function StudioPage({ profile }) {
                   ))}
                 </div>
               </div>
+              {selectedItem.kind === 'room' && (
+                <div className="house3d-actions">
+                  <button
+                    type="button"
+                    className="fp-tab-btn"
+                    onClick={() => runAction({ type: 'resizeRoom', id: selectedItem.id, factor: 1.15 }, 'Grew room ~15%')}
+                  >
+                    +15% Bigger
+                  </button>
+                  <button
+                    type="button"
+                    className="fp-tab-btn"
+                    onClick={() => runAction({ type: 'resizeRoom', id: selectedItem.id, factor: 0.85 }, 'Shrank room ~15%')}
+                  >
+                    -15% Smaller
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 className="btn btn-secondary btn-block"
@@ -530,6 +579,23 @@ export function StudioPage({ profile }) {
                 ? '(full house placed by layout engine)'
                 : `(${pendingPlan.actions.length} edit action(s))`}
             </p>
+            {pendingPlan.mode === 'actions' && (() => {
+              let sim = state;
+              const lines = [];
+              for (const act of pendingPlan.actions) {
+                const r = applyStudioAction(sim, act);
+                if (r.error) lines.push(`⚠ ${act.label || act.type}: ${r.error}`);
+                else if (r.changes && r.changes.length > 0) {
+                  sim = r.state;
+                  lines.push(...r.changes.map((c) => `${c.label}: ${c.oldW}×${c.oldD} → ${c.newW}×${c.newD} ft`));
+                }
+              }
+              return lines.length > 0 ? (
+                <ul className="field-hint" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {lines.map((l, idx) => <li key={idx}>{l}</li>)}
+                </ul>
+              ) : null;
+            })()}
             <div className="house3d-actions section-gap">
               <button type="button" className="btn btn-primary fp-pdf-btn" onClick={handleApplyPending}>
                 Apply Edit

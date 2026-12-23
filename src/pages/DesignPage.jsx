@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { INTERIOR_IDEAS, SAMPLE_PLANS } from '../data/plans';
-import { calculatePlotPlan } from '../lib/plotCalculator';
+import { calculatePlotPlan, generateBuildOptions } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
@@ -11,6 +11,9 @@ export function DesignPage() {
   const [plotLength, setPlotLength] = useState(40);
   const [plotFloors, setPlotFloors] = useState(1);
   const [plotBedrooms, setPlotBedrooms] = useState(2);
+  const [plotBudgetLakhs, setPlotBudgetLakhs] = useState(25);
+  const [plotParking, setPlotParking] = useState('bike');
+  const [plotVastu, setPlotVastu] = useState('east');
   const [aiLanguage, setAiLanguage] = useState('en');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -40,9 +43,14 @@ export function DesignPage() {
         lengthFt: plotLength,
         floors: plotFloors,
         bedrooms: plotBedrooms,
+        budgetLakhs: plotBudgetLakhs,
+        parking: plotParking,
+        vastu: plotVastu,
       }),
-    [plotWidth, plotLength, plotFloors, plotBedrooms]
+    [plotWidth, plotLength, plotFloors, plotBedrooms, plotBudgetLakhs, plotParking, plotVastu]
   );
+
+  const buildOptions = useMemo(() => generateBuildOptions(computedPlan), [computedPlan]);
 
   async function handleExplainPlan() {
     setAiError('');
@@ -177,6 +185,41 @@ export function DesignPage() {
               <option value={4}>4 BHK</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="plot-budget">Budget (₹ lakhs)</label>
+            <input
+              id="plot-budget"
+              type="number"
+              min="5"
+              max="500"
+              value={plotBudgetLakhs}
+              onChange={(e) => setPlotBudgetLakhs(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="plot-parking">Parking</label>
+            <select
+              id="plot-parking"
+              value={plotParking}
+              onChange={(e) => setPlotParking(e.target.value)}
+            >
+              <option value="none">No parking</option>
+              <option value="bike">Two-wheeler</option>
+              <option value="car">1 Car</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="plot-vastu">Vastu preference</label>
+            <select
+              id="plot-vastu"
+              value={plotVastu}
+              onChange={(e) => setPlotVastu(e.target.value)}
+            >
+              <option value="none">Flexible</option>
+              <option value="east">East facing</option>
+              <option value="north">North facing</option>
+            </select>
+          </div>
         </div>
 
         <div className="plot-summary">
@@ -201,6 +244,30 @@ export function DesignPage() {
             </li>
           ))}
         </ul>
+
+        <div className="build-options-block">
+          <h3 className="sub-heading">Best way to build (calculated in code)</h3>
+          <p className="field-hint">
+            Approximate planning figures based on ₹1,650–₹2,050/sq ft. Verify locally with an architect.
+          </p>
+          <div className="build-options-grid">
+            {buildOptions.map((opt) => (
+              <div key={opt.id} className="build-option-card">
+                <div className="build-option-top">
+                  <strong>{opt.title}</strong>
+                  <span className={`budget-pill ${opt.fitsBudget ? 'is-ok' : 'is-over'}`}>
+                    {opt.fitsBudget ? 'Within budget' : 'Over budget'}
+                  </span>
+                </div>
+                <span className="field-hint">
+                  {opt.floorsLabel} · {opt.builtSqFt} sq ft · ~₹{opt.approxLakhs}L
+                </span>
+                <p className="build-option-text">{opt.highlight}</p>
+                <span className="field-hint">{opt.vastuNote}</span>
+              </div>
+            ))}
+          </div>
+        </div>
 
         <div className="ai-explain-box">
           <div className="field">

@@ -163,7 +163,7 @@ Deno.serve(async (req) => {
       'STRICT RULE: Never change, recalculate, or invent any measurements, costs, or legal/setback rules. Only refer to the numbers given.',
     ].join(' ');
 
-    const userPrompt = `Plot: ${plan.widthFt}x${plan.lengthFt} ft (${plan.plotAreaSqFt} sq ft), ${plan.floors} floor(s), ${plan.bedrooms} bedroom(s). Ground built-up: ${plan.groundBuiltUpSqFt} sq ft, Open/setback: ${plan.openAreaSqFt} sq ft, Total built-up: ${plan.totalBuiltUpSqFt} sq ft.`;
+    const userPrompt = `Plot: ${plan.widthFt}x${plan.lengthFt} ft (${plan.plotAreaSqFt} sq ft), ${plan.floors} floor(s), ${plan.bedrooms} bedroom(s), Budget: ₹${plan.budgetLakhs || 'N/A'} lakhs, Parking: ${plan.parking || 'none'}, Vastu: ${plan.vastu || 'flexible'}. Ground built-up: ${plan.groundBuiltUpSqFt} sq ft, Open/setback: ${plan.openAreaSqFt} sq ft, Total built-up: ${plan.totalBuiltUpSqFt} sq ft.`;
 
     const groqKey = Deno.env.get('GROQ_API_KEY') ?? '';
     const groqModel = Deno.env.get('GROQ_MODEL') || 'llama-3.1-8b-instant';

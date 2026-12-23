@@ -190,6 +190,8 @@ export const text = {
     requestPlaceholder: 'Describe your work (e.g. 30x40 house wiring in Ongole)',
     requestSubmit: 'Submit Request',
     requestSubmitting: 'Sending...',
+    requestShareNotice:
+      'Your name and mobile number will be shared with this provider.',
     requestSent: 'Request sent! Check the Requests tab for updates.',
     requestRequired: 'Please describe what work you need.',
     noPhone: 'Phone number unavailable',
@@ -214,6 +216,7 @@ export const text = {
     doneButton: 'Mark Done',
     cancelButton: 'Cancel',
     updating: 'Updating...',
+    senderUnknown: 'Home Builder',
   },
 
   admin: {

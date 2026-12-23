@@ -370,6 +370,7 @@ export function SearchPage({ userId }) {
                       placeholder={text.search.requestPlaceholder}
                       disabled={requestSending}
                     />
+                    <p className="field-hint">{text.search.requestShareNotice}</p>
                     <button
                       type="submit"
                       className="btn btn-primary btn-block"

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { StateMessage } from '../components/StateMessage';
+import { buildTelLink, buildWhatsAppLink } from '../lib/phone';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
 
 export function RequestsPage({ profile }) {
   const isClient = profile.role === 'client';
   const [requests, setRequests] = useState([]);
+  const [senderMap, setSenderMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
@@ -29,7 +31,37 @@ export function RequestsPage({ profile }) {
       return;
     }
 
-    setRequests(data || []);
+    const rows = data || [];
+    setRequests(rows);
+
+    // For providers, fetch sender name & phone for active (sent/accepted) requests.
+    if (isClient && rows.length > 0) {
+      const activeUserIds = [
+        ...new Set(
+          rows
+            .filter((r) => r.status === 'sent' || r.status === 'accepted')
+            .map((r) => r.user_id)
+        ),
+      ];
+
+      if (activeUserIds.length > 0) {
+        const { data: profileRows } = await supabase
+          .from('profiles')
+          .select('id, full_name, phone')
+          .in('id', activeUserIds);
+
+        const nextMap = {};
+        for (const p of profileRows || []) {
+          nextMap[p.id] = p;
+        }
+        setSenderMap(nextMap);
+      } else {
+        setSenderMap({});
+      }
+    } else {
+      setSenderMap({});
+    }
+
     setLoading(false);
   }, [isClient, profile.id]);
 
@@ -114,6 +146,9 @@ export function RequestsPage({ profile }) {
           {requests.map((req) => {
             const isUpdating = updatingId === req.id;
             const statusLabel = text.requests.status[req.status] || req.status;
+            const isActiveForClient =
+              isClient && (req.status === 'sent' || req.status === 'accepted');
+            const sender = isActiveForClient ? senderMap[req.user_id] : null;
 
             return (
               <article key={req.id} className="card provider-card">
@@ -132,7 +167,32 @@ export function RequestsPage({ profile }) {
                   </span>
                 </div>
 
+                {isActiveForClient && (
+                  <p className="provider-name">
+                    {sender?.full_name || text.requests.senderUnknown}
+                  </p>
+                )}
+
                 <p className="provider-about">{req.details}</p>
+
+                {isActiveForClient && sender?.phone && (
+                  <div className="contact-actions">
+                    <a
+                      className="btn btn-call"
+                      href={buildTelLink(sender.phone)}
+                    >
+                      {text.search.callButton}
+                    </a>
+                    <a
+                      className="btn btn-whatsapp"
+                      href={buildWhatsAppLink(sender.phone)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {text.search.whatsappButton}
+                    </a>
+                  </div>
+                )}
 
                 {isClient && req.status === 'sent' && (
                   <div className="contact-actions">

@@ -179,7 +179,7 @@ export const text = {
     },
     videos: {
       title: 'Video Tours (optional)',
-      hint: 'Add up to 2 YouTube or Google Drive video links showing your work.',
+      hint: "Set Drive sharing to Anyone with the link (Viewer). Don't share private files. YouTube usually plays better.",
       link1Label: 'Video link 1 (YouTube or Drive)',
       link2Label: 'Video link 2 (YouTube or Drive)',
       placeholder: 'https://www.youtube.com/watch?v=... or https://drive.google.com/file/d/...',

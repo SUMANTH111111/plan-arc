@@ -42,7 +42,16 @@ export function HomePage() {
       });
 
       if (error) {
-        setAiError(error.message || 'Could not get AI explanation.');
+        let message = error.message || 'Could not get AI explanation.';
+        if (error.context && typeof error.context.json === 'function') {
+          try {
+            const errBody = await error.context.json();
+            if (errBody?.error) message = errBody.error;
+          } catch {
+            // ignore JSON parse errors
+          }
+        }
+        setAiError(message);
         return;
       }
       if (data?.error) {

@@ -2047,3 +2047,121 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* V4 Floor Plan 2D SVG, 3D viewer, Style AI & Buildable Drawings */
+.floorplan-2d-root {
+  margin-top: 12px;
+}
+
+.floorplan-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.floorplan-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fp-tab-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--subtext);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fp-tab-btn.is-active {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-color: var(--primary);
+}
+
+.fp-pdf-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 0.85rem;
+}
+
+.fp-warnings ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.floorplan-svg-wrap {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.fp-draft-banner {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-blue);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-radius: 999px;
+  padding: 4px 12px;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.floorplan-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+}
+
+.fp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--subtext);
+}
+
+.fp-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 4px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.fp-swatch-wall { background: #0f172a; }
+.fp-swatch-door { background: #1b4b8f; }
+.fp-swatch-win { background: #0ea5e9; }
+.fp-swatch-sb { border-top: 2px dashed #0f172a; height: 0; }
+
+.fp-meta-note {
+  margin: 6px 0 0;
+}
+
+@media print {
+  .app-header,
+  .bottom-nav,
+  .floorplan-toolbar,
+  .btn,
+  .no-print {
+    display: none !important;
+  }
+  .floorplan-svg-wrap {
+    border: none;
+    padding: 0;
+  }
+}

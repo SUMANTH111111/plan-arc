@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FloorPlan2D } from '../components/FloorPlan2D';
 import { useLanguage } from '../context/LanguageContext';
 import { SAMPLE_PLANS, INTERIOR_IDEAS } from '../data/plans';
+import { buildHouseModel, DEFAULT_HOUSE_STYLE } from '../lib/houseModel';
 import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan, generateBuildOptions } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
@@ -16,6 +18,9 @@ export function DesignPage() {
   const [plotBudgetLakhs, setPlotBudgetLakhs] = useState(25);
   const [plotParking, setPlotParking] = useState('bike');
   const [plotVastu, setPlotVastu] = useState('east');
+  const [plotRoadSide, setPlotRoadSide] = useState('south');
+  const [plotNorthDeg, setPlotNorthDeg] = useState(0);
+  const [houseStyle, setHouseStyle] = useState(DEFAULT_HOUSE_STYLE);
   const [aiLanguage, setAiLanguage] = useState('en');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
@@ -67,6 +72,21 @@ export function DesignPage() {
   );
 
   const buildOptions = useMemo(() => generateBuildOptions(computedPlan), [computedPlan]);
+
+  const houseModel = useMemo(
+    () =>
+      buildHouseModel({
+        widthFt: plotWidth,
+        lengthFt: plotLength,
+        floors: plotFloors,
+        bedrooms: plotBedrooms,
+        parking: plotParking,
+        roadSide: plotRoadSide,
+        northDeg: plotNorthDeg,
+        style: houseStyle,
+      }),
+    [plotWidth, plotLength, plotFloors, plotBedrooms, plotParking, plotRoadSide, plotNorthDeg, houseStyle]
+  );
 
   async function handleExplainPlan() {
     setAiError('');
@@ -324,6 +344,30 @@ export function DesignPage() {
               <option value="north">North facing</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="plot-road">Road side</label>
+            <select
+              id="plot-road"
+              value={plotRoadSide}
+              onChange={(e) => setPlotRoadSide(e.target.value)}
+            >
+              <option value="south">South (bottom)</option>
+              <option value="north">North (top)</option>
+              <option value="east">East (right)</option>
+              <option value="west">West (left)</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="plot-north">North arrow (°)</label>
+            <input
+              id="plot-north"
+              type="number"
+              min="0"
+              max="359"
+              value={plotNorthDeg}
+              onChange={(e) => setPlotNorthDeg(Number(e.target.value) || 0)}
+            />
+          </div>
         </div>
 
         <div className="plot-summary">
@@ -348,6 +392,11 @@ export function DesignPage() {
             </li>
           ))}
         </ul>
+
+        <div className="build-options-block">
+          <h3 className="sub-heading">2D Draft Floor Plan (to scale)</h3>
+          <FloorPlan2D model={houseModel} />
+        </div>
 
         <div className="build-options-block">
           <h3 className="sub-heading">Best way to build (calculated in code)</h3>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { SAMPLE_PLANS } from '../data/plans';
+import { INTERIOR_IDEAS, SAMPLE_PLANS } from '../data/plans';
 import { calculatePlotPlan } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
 import { text } from '../text/en';
@@ -16,6 +16,22 @@ export function DesignPage() {
   const [aiError, setAiError] = useState('');
   const [aiExplanation, setAiExplanation] = useState('');
   const [recommendedProviders, setRecommendedProviders] = useState([]);
+
+  // House example filters
+  const [plotFilter, setPlotFilter] = useState('all');
+  const [floorsFilter, setFloorsFilter] = useState('all');
+  const [styleFilter, setStyleFilter] = useState('all');
+
+  const filteredPlans = useMemo(
+    () =>
+      SAMPLE_PLANS.filter((plan) => {
+        if (plotFilter !== 'all' && plan.plotCategory !== plotFilter) return false;
+        if (floorsFilter !== 'all' && plan.floorsCategory !== floorsFilter) return false;
+        if (styleFilter !== 'all' && plan.style !== styleFilter) return false;
+        return true;
+      }),
+    [plotFilter, floorsFilter, styleFilter]
+  );
 
   const computedPlan = useMemo(
     () =>
@@ -254,22 +270,118 @@ export function DesignPage() {
       </section>
 
       <section className="card section-gap" aria-labelledby="concept-plans-heading">
-        <h2 id="concept-plans-heading" className="section-title">
-          {text.design.conceptPlansTitle}
-        </h2>
-        <div className="concept-plans-list">
-          {SAMPLE_PLANS.map((plan) => (
-            <button
-              key={plan.id}
-              type="button"
-              className="concept-plan-item"
-              onClick={() => navigate(`/plans/${plan.id}`)}
+        <div className="page-header-row">
+          <h2 id="concept-plans-heading" className="section-title">
+            {text.design.conceptPlansTitle}
+          </h2>
+          <span className="reference-pill">Reference idea</span>
+        </div>
+        <p className="field-hint">
+          Browse {SAMPLE_PLANS.length} free-licensed reference homes. Not buildable drawings.
+        </p>
+
+        <div className="plan-filters-grid">
+          <div className="field">
+            <label htmlFor="filter-plot">Plot size</label>
+            <select
+              id="filter-plot"
+              value={plotFilter}
+              onChange={(e) => setPlotFilter(e.target.value)}
             >
-              <span className="concept-plan-title">{plan.title}</span>
-              <span className="field-hint">
-                {plan.plotSize} · {plan.bedrooms} · {plan.facing}
-              </span>
-            </button>
+              <option value="all">All sizes</option>
+              <option value="small">Small (up to 1,000 sq ft)</option>
+              <option value="medium">Medium (1,200–1,500 sq ft)</option>
+              <option value="large">Large (1,600+ sq ft)</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="filter-floors">Floors</label>
+            <select
+              id="filter-floors"
+              value={floorsFilter}
+              onChange={(e) => setFloorsFilter(e.target.value)}
+            >
+              <option value="all">All floors</option>
+              <option value="1">1 Floor (G)</option>
+              <option value="2">2 Floors (G+1)</option>
+              <option value="3+">3+ Floors (G+2)</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="filter-style">Style</label>
+            <select
+              id="filter-style"
+              value={styleFilter}
+              onChange={(e) => setStyleFilter(e.target.value)}
+            >
+              <option value="all">All styles</option>
+              <option value="Modern">Modern</option>
+              <option value="Minimalist">Minimalist</option>
+              <option value="Traditional">Traditional</option>
+              <option value="Courtyard">Courtyard</option>
+            </select>
+          </div>
+        </div>
+
+        {filteredPlans.length === 0 ? (
+          <p className="field-hint">No matching homes. Try clearing a filter.</p>
+        ) : (
+          <div className="ref-plans-grid">
+            {filteredPlans.map((plan) => (
+              <button
+                key={plan.id}
+                type="button"
+                className="ref-plan-card"
+                onClick={() => navigate(`/plans/${plan.id}`)}
+              >
+                <img
+                  src={plan.image}
+                  alt={plan.title}
+                  className="ref-plan-img"
+                  loading="lazy"
+                />
+                <div className="ref-plan-body">
+                  <div className="ref-plan-tags">
+                    <span className="reference-pill">Reference idea</span>
+                    <span className="field-hint">{plan.style}</span>
+                  </div>
+                  <span className="concept-plan-title">{plan.title}</span>
+                  <span className="field-hint">
+                    {plan.plotSize} · {plan.floors} · {plan.bedrooms}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="card section-gap" aria-labelledby="interior-ideas-heading">
+        <div className="page-header-row">
+          <h2 id="interior-ideas-heading" className="section-title">
+            Interior ideas
+          </h2>
+          <span className="reference-pill">Reference idea</span>
+        </div>
+        <div className="ref-plans-grid">
+          {INTERIOR_IDEAS.map((idea) => (
+            <div key={idea.id} className="ref-plan-card is-static">
+              <img
+                src={idea.image}
+                alt={idea.title}
+                className="ref-plan-img"
+                loading="lazy"
+              />
+              <div className="ref-plan-body">
+                <div className="ref-plan-tags">
+                  <span className="reference-pill">Reference idea</span>
+                  <span className="field-hint">{idea.room}</span>
+                </div>
+                <span className="concept-plan-title">{idea.title}</span>
+                <span className="field-hint">{idea.note}</span>
+                <span className="field-hint">Source: {idea.source}</span>
+              </div>
+            </div>
           ))}
         </div>
       </section>

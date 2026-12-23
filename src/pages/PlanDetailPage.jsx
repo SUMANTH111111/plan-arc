@@ -32,8 +32,8 @@ export function PlanDetailPage() {
           className="plan-detail-image"
         />
         <div className="page-header-row">
-          <span className="service-badge">{text.planDetail.conceptBadge}</span>
-          <span className="plan-facing">{plan.facing}</span>
+          <span className="reference-pill">Reference idea</span>
+          <span className="plan-facing">{plan.facing} · {plan.style}</span>
         </div>
 
         <h1 className="page-title">{plan.title}</h1>
@@ -41,6 +41,14 @@ export function PlanDetailPage() {
           {plan.plotSize} ({plan.areaSqFt}) · {plan.bedrooms} · {plan.floors}
         </p>
         <p className="body-text">{plan.summary}</p>
+        {plan.source && (
+          <p className="field-hint">
+            Photo source:{' '}
+            <a href={plan.sourceUrl} target="_blank" rel="noopener noreferrer">
+              {plan.source}
+            </a>
+          </p>
+        )}
 
         <div className="plan-rooms-box">
           <h2 className="plan-rooms-heading">{text.planDetail.roomsHeading}</h2>

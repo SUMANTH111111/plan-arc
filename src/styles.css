@@ -1748,3 +1748,87 @@ body {
 .tab-btn {
   border-radius: 999px;
 }
+
+/* Reference plans, filters & interior ideas */
+.reference-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--accent-blue);
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  white-space: nowrap;
+}
+
+.plan-filters-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+@media (min-width: 520px) {
+  .plan-filters-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ref-plans-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+@media (min-width: 560px) {
+  .ref-plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ref-plan-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.ref-plan-card.is-static {
+  cursor: default;
+}
+
+.ref-plan-card:not(.is-static):hover {
+  border-color: var(--accent-blue);
+  transform: translateY(-2px);
+}
+
+.ref-plan-img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: var(--chip-bg);
+}
+
+.ref-plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+}
+
+.ref-plan-tags {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}

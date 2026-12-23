@@ -1,14 +1,21 @@
-// Sample concept house plans for Indian residential plots (no fake ratings or reviews).
+// Free-licensed reference house plans & interior ideas (Unsplash License, no fake ratings or reviews).
+// Every card is labelled "Reference idea" in the UI with source recorded below.
+
 export const SAMPLE_PLANS = [
   {
     id: '30x40-east',
     title: 'Compact 2BHK Home',
     image:
       'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600585154340-be6161a56a0c',
     plotSize: '30 × 40 ft',
+    plotCategory: 'medium',
     areaSqFt: '1,200 sq. ft.',
     facing: 'East facing',
     floors: 'Ground floor',
+    floorsCategory: '1',
+    style: 'Modern',
     bedrooms: '2 Bedrooms',
     summary:
       'Practical single-floor layout with front veranda, living-dining hall, kitchen, and two bedrooms.',
@@ -25,10 +32,15 @@ export const SAMPLE_PLANS = [
     title: 'Family 3BHK Home',
     image:
       'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600596542815-ffad4c1539a9',
     plotSize: '30 × 50 ft',
+    plotCategory: 'medium',
     areaSqFt: '1,500 sq. ft.',
     facing: 'North facing',
     floors: 'Ground + 1',
+    floorsCategory: '2',
+    style: 'Modern',
     bedrooms: '3 Bedrooms',
     summary:
       'Two-level family plan with ground-floor living and guest room, plus two bedrooms upstairs.',
@@ -44,10 +56,15 @@ export const SAMPLE_PLANS = [
     title: 'Spacious Duplex',
     image:
       'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600607687939-ce8a6c25118c',
     plotSize: '40 × 60 ft',
+    plotCategory: 'large',
     areaSqFt: '2,400 sq. ft.',
     facing: 'East facing',
     floors: 'Duplex (G + 1)',
+    floorsCategory: '2',
+    style: 'Minimalist',
     bedrooms: '4 Bedrooms',
     summary:
       'Open courtyard-style duplex with double-height living area, home office, and covered parking.',
@@ -63,10 +80,15 @@ export const SAMPLE_PLANS = [
     title: 'Starter 1BHK Plot',
     image:
       'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1512917774080-9991f1c4c750',
     plotSize: '20 × 30 ft',
+    plotCategory: 'small',
     areaSqFt: '600 sq. ft.',
     facing: 'West facing',
     floors: 'Ground floor',
+    floorsCategory: '1',
+    style: 'Minimalist',
     bedrooms: '1 Bedroom',
     summary:
       'Budget-friendly layout designed for narrow town plots with natural cross-ventilation.',
@@ -75,5 +97,247 @@ export const SAMPLE_PLANS = [
       'Bedroom: 11 × 10 ft',
       'Bath + Wash area: 7 × 5 ft',
     ],
+  },
+  {
+    id: '25x40-south',
+    title: 'Warm Courtyard 2BHK',
+    image:
+      'https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600566753376-12c8ab7fb75b',
+    plotSize: '25 × 40 ft',
+    plotCategory: 'small',
+    areaSqFt: '1,000 sq. ft.',
+    facing: 'South facing',
+    floors: 'Ground floor',
+    floorsCategory: '1',
+    style: 'Courtyard',
+    bedrooms: '2 Bedrooms',
+    summary:
+      'Central daylight shaft keeps interior rooms bright and cool on tight urban plots.',
+    rooms: [
+      'Central Courtyard: 8 × 8 ft',
+      'Living Room: 13 × 11 ft',
+      'Kitchen: 9 × 8 ft',
+      '2 Bedrooms: 11 × 10 ft each',
+    ],
+  },
+  {
+    id: '30x40-duplex',
+    title: 'Vertical 3BHK Duplex',
+    image:
+      'https://images.unsplash.com/photo-1600585154526-990dced4db0d?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600585154526-990dced4db0d',
+    plotSize: '30 × 40 ft',
+    plotCategory: 'medium',
+    areaSqFt: '1,200 sq. ft.',
+    facing: 'East facing',
+    floors: 'Ground + 1',
+    floorsCategory: '2',
+    style: 'Modern',
+    bedrooms: '3 Bedrooms',
+    summary:
+      'Smart vertical stacking gives a covered car porch below and an airy terrace sit-out above.',
+    rooms: [
+      'Covered Parking + Foyer',
+      'Living + Dining: 18 × 12 ft',
+      '3 Bedrooms: ~12 × 11 ft each',
+      'Upper Balcony Sit-out',
+    ],
+  },
+  {
+    id: '40x40-traditional',
+    title: 'Classic Veranda Home',
+    image:
+      'https://images.unsplash.com/photo-1600573472550-8090b5e0745e?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600573472550-8090b5e0745e',
+    plotSize: '40 × 40 ft',
+    plotCategory: 'large',
+    areaSqFt: '1,600 sq. ft.',
+    facing: 'East facing',
+    floors: 'Ground floor',
+    floorsCategory: '1',
+    style: 'Traditional',
+    bedrooms: '3 Bedrooms',
+    summary:
+      'Deep shaded veranda with sloped roof overhangs ideal for hot summers and monsoons.',
+    rooms: [
+      'Front Veranda: 24 × 6 ft',
+      'Living Hall: 16 × 13 ft',
+      'Pooja Nook + Dining: 12 × 10 ft',
+      '3 Bedrooms + 2 Baths',
+    ],
+  },
+  {
+    id: '35x50-north',
+    title: 'Rental + Owner G+2',
+    image:
+      'https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600047509807-ba8f99d2cdde',
+    plotSize: '35 × 50 ft',
+    plotCategory: 'large',
+    areaSqFt: '1,750 sq. ft.',
+    facing: 'North facing',
+    floors: 'Ground + 2',
+    floorsCategory: '3+',
+    style: 'Modern',
+    bedrooms: '4 Bedrooms',
+    summary:
+      'External stair core separates ground parking, a rental 2BHK, and a private owner duplex.',
+    rooms: [
+      'Ground: Stilt Parking + 1BHK',
+      'First Floor: Rental 2BHK',
+      'Second Floor: Owner Suite + Terrace',
+    ],
+  },
+  {
+    id: '25x35-east',
+    title: 'Breezy Minimalist 2BHK',
+    image:
+      'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1564013799919-ab600027ffc6',
+    plotSize: '25 × 35 ft',
+    plotCategory: 'small',
+    areaSqFt: '875 sq. ft.',
+    facing: 'East facing',
+    floors: 'Ground + 1',
+    floorsCategory: '2',
+    style: 'Minimalist',
+    bedrooms: '2 Bedrooms',
+    summary:
+      'Clean white elevation with recessed windows to reduce glare and keep bedrooms cool.',
+    rooms: [
+      'Living + Open Kitchen: 16 × 11 ft',
+      '2 Bedrooms with balconies',
+      'Compact Study Corner',
+    ],
+  },
+  {
+    id: '30x45-traditional',
+    title: 'Pitched-Roof Family Home',
+    image:
+      'https://images.unsplash.com/photo-1570129477492-45c003edd2be?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1570129477492-45c003edd2be',
+    plotSize: '30 × 45 ft',
+    plotCategory: 'medium',
+    areaSqFt: '1,350 sq. ft.',
+    facing: 'North facing',
+    floors: 'Ground floor',
+    floorsCategory: '1',
+    style: 'Traditional',
+    bedrooms: '3 Bedrooms',
+    summary:
+      'Timeless gabled roof design with generous front garden and easy step-free access.',
+    rooms: [
+      'Sit-out Porch: 12 × 6 ft',
+      'Living + Dining: 18 × 12 ft',
+      'Kitchen + Store: 11 × 9 ft',
+      '3 Bedrooms + 2 Baths',
+    ],
+  },
+  {
+    id: '40x60-courtyard',
+    title: 'Garden Courtyard Villa',
+    image:
+      'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1580587771525-78b9dba3b914',
+    plotSize: '40 × 60 ft',
+    plotCategory: 'large',
+    areaSqFt: '2,400 sq. ft.',
+    facing: 'North facing',
+    floors: 'Ground + 1',
+    floorsCategory: '2',
+    style: 'Courtyard',
+    bedrooms: '4 Bedrooms',
+    summary:
+      'U-shaped layout wraps around a lawn courtyard so every bedroom faces greenery.',
+    rooms: [
+      'Garden Courtyard: 18 × 14 ft',
+      'Living Lounge: 18 × 14 ft',
+      '4 En-suite Bedrooms',
+      '2-Car Covered Driveway',
+    ],
+  },
+  {
+    id: '30x40-g2',
+    title: 'Multi-Generation G+2',
+    image:
+      'https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1568605114967-8130f3a36994',
+    plotSize: '30 × 40 ft',
+    plotCategory: 'medium',
+    areaSqFt: '1,200 sq. ft.',
+    facing: 'West facing',
+    floors: 'Ground + 2',
+    floorsCategory: '3+',
+    style: 'Traditional',
+    bedrooms: '4 Bedrooms',
+    summary:
+      'Designed for joint families with elders on the ground floor and quiet bedrooms above.',
+    rooms: [
+      'Ground: Elders Suite + Living',
+      'First Floor: Kitchen + 2 Bedrooms',
+      'Second Floor: Home Office + Terrace',
+    ],
+  },
+];
+
+export const INTERIOR_IDEAS = [
+  {
+    id: 'int-living-1',
+    room: 'Living Room',
+    title: 'Daylight Minimal Living',
+    note: 'Neutral walls, wood accents, and cross-ventilated seating.',
+    image:
+      'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600210492486-724fe5c67fb0',
+  },
+  {
+    id: 'int-kitchen-1',
+    room: 'Kitchen',
+    title: 'Bright Modular Kitchen',
+    note: 'Easy-clean backsplash and under-cabinet task lighting.',
+    image:
+      'https://images.unsplash.com/photo-1556911220-bff31c812dba?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1556911220-bff31c812dba',
+  },
+  {
+    id: 'int-bedroom-1',
+    room: 'Bedroom',
+    title: 'Calm Master Bedroom',
+    note: 'Soft linen tones with concealed storage and wide window.',
+    image:
+      'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1616594039964-ae9021a400a0',
+  },
+  {
+    id: 'int-living-2',
+    room: 'Corner Nook',
+    title: 'Warm Reading & Seating',
+    note: 'Compact lounge chair setup for small apartments or balconies.',
+    image:
+      'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1586023492125-27b2c045efd7',
+  },
+  {
+    id: 'int-kitchen-2',
+    room: 'Dining & Kitchen',
+    title: 'Open Kitchen Island',
+    note: 'Connects cooking and dining spaces without blocking airflow.',
+    image:
+      'https://images.unsplash.com/photo-1600585152220-90363fe7e115?w=800&auto=format&fit=crop&q=80',
+    source: 'Unsplash (free license)',
+    sourceUrl: 'https://unsplash.com/photos/1600585152220-90363fe7e115',
   },
 ];

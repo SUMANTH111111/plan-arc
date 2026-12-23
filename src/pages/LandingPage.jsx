@@ -98,8 +98,8 @@ export function LandingPage() {
                   loading="lazy"
                 />
                 <div className="plan-card-top">
-                  <span className="service-badge">{plan.plotSize}</span>
-                  <span className="plan-facing">{plan.facing}</span>
+                  <span className="reference-pill">Reference idea</span>
+                  <span className="plan-facing">{plan.plotSize} · {plan.facing}</span>
                 </div>
                 <h3 className="plan-card-title">{plan.title}</h3>
                 <p className="plan-card-meta">

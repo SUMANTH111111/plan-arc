@@ -178,8 +178,19 @@ export function StudioPage({ profile }) {
     if (!pendingPlan) return;
     setChangeReport(null);
 
-    if (pendingPlan.mode === 'full_house') {
+      if (pendingPlan.mode === 'full_house') {
       const built = buildFullHouseFromRequirements(pendingPlan.requirements);
+      if (built.cannotFit && built.cannotFit.length > 0) {
+        setErrorMsg(
+          `Cannot fit all required rooms cleanly: ${built.cannotFit.join(' ')} Try adding another floor or reducing bedrooms. Previous scene kept intact.`
+        );
+        setChangeReport({
+          added: [],
+          skipped: [...built.cannotFit, ...(built.adjustments || [])],
+        });
+        setPendingPlan(null);
+        return;
+      }
       if (!built.state.items || built.state.items.length === 0) {
         setErrorMsg('Could not generate valid rooms from those requirements. Scene unchanged.');
         setPendingPlan(null);
@@ -189,7 +200,7 @@ export function StudioPage({ profile }) {
       setSelectedId(built.state.items[0].id);
       setChangeReport({
         added: built.state.items.filter((i) => i.kind === 'room' || i.kind === 'stairs').map((i) => i.label),
-        skipped: built.warnings || [],
+        skipped: [...(built.adjustments || []), ...(built.warnings || [])],
       });
       setPendingPlan(null);
       setPromptText('');
@@ -313,7 +324,7 @@ export function StudioPage({ profile }) {
           )}
           {changeReport.skipped.length > 0 && (
             <p className="field-hint text-danger">
-              <strong>Skipped:</strong> {changeReport.skipped.join(' · ')}
+              <strong>Notes / Adjusted / Skipped:</strong> {changeReport.skipped.join(' · ')}
             </p>
           )}
         </div>

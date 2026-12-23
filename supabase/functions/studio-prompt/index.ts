@@ -65,6 +65,28 @@ function validateStudioResponse(raw: string): StudioPromptResult | null {
   return null;
 }
 
+function extractRequirementsFromPrompt(prompt: string): Record<string, unknown> | null {
+  const isHouse =
+    /\b(\d+\s*[x×]\s*\d+|\d\s*bhk|full\s*house|build\s+a\s+house|design\s+a\s+house|floor\s*plan)\b/i.test(prompt);
+  if (!isHouse) return null;
+
+  const sizeMatch = prompt.match(/(\d{2,3})\s*[x×]\s*(\d{2,3})/);
+  const bhkMatch = prompt.match(/([1-4])\s*bhk/i);
+  const floorMatch = prompt.match(/([1-2])\s*(?:floor|storey|story|level)/i) || /\bduplex\b/i.exec(prompt);
+  const roadMatch = prompt.match(/\b(north|south|east|west)\s*(?:road|facing)?\b/i);
+
+  return {
+    widthFt: sizeMatch ? Number(sizeMatch[1]) : 30,
+    lengthFt: sizeMatch ? Number(sizeMatch[2]) : 40,
+    bedrooms: bhkMatch ? Number(bhkMatch[1]) : 2,
+    floors: floorMatch ? (floorMatch[0].toLowerCase().includes('duplex') ? 2 : Number(floorMatch[1])) : 1,
+    parking: /\bcar\b/i.test(prompt) ? 'car' : /\bbike|scooter|two\s*wheeler\b/i.test(prompt) ? 'bike' : 'none',
+    roadSide: roadMatch ? roadMatch[1].toLowerCase() : 'south',
+    vastu: /\bnorth\b/i.test(prompt) ? 'north' : /\beast\b/i.test(prompt) ? 'east' : 'none',
+    variant: /\bopen\s*living\b/i.test(prompt) ? 'open-living' : /\bduplex\b/i.test(prompt) ? 'future-duplex' : 'standard',
+  };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('origin');
   const headers = { ...corsHeaders(origin), 'Content-Type': 'application/json' };
@@ -158,6 +180,18 @@ Deno.serve(async (req) => {
       );
     }
 
+    // If the prompt clearly describes a full house AND the AI still tried mode:"actions",
+    // fall back to extracted full-house requirements so rooms are NEVER placed outside setbacks one by one.
+    const forcedReqs = extractRequirementsFromPrompt(prompt);
+    const finalPayload =
+      aiRes.value.mode === 'actions' && forcedReqs
+        ? {
+            mode: 'full_house',
+            summary: aiRes.value.summary || 'Full house layout',
+            requirements: forcedReqs,
+          }
+        : aiRes.value;
+
     await adminClient.from('ai_usage').upsert(
       { user_id: userData.user.id, usage_date: today, call_count: currentCount + 1 },
       { onConflict: 'user_id,usage_date' }
@@ -165,7 +199,7 @@ Deno.serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        ...aiRes.value,
+        ...finalPayload,
         source: aiRes.provider,
       }),
       { status: 200, headers }

@@ -316,9 +316,20 @@ export function buildFullHouseFromRequirements(reqs = {}) {
     nextState.roofColor = reqs.roofColor;
   }
 
+  // Verify every room & stair against strict setback/overlap checks (never weaken checks!).
+  const layoutErrors = [];
+  for (const item of nextState.items) {
+    if (item.kind === 'room' || item.kind === 'stairs') {
+      const err = validateStudioItem(nextState, item);
+      if (err) layoutErrors.push(err);
+    }
+  }
+
   return {
     state: nextState,
     warnings: model.unfitWarnings || [],
+    adjustments: model.adjustments || [],
+    cannotFit: [...(model.cannotFit || []), ...layoutErrors],
     summary: `${widthFt}×${lengthFt} ft, ${floors} floor(s), ${bedrooms} BHK (${nextState.items.length} items)`,
   };
 }

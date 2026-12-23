@@ -14,6 +14,7 @@ import { ProjectsPage } from './pages/ProjectsPage';
 import { ProviderPage } from './pages/ProviderPage';
 import { RequestsPage } from './pages/RequestsPage';
 import { SearchPage } from './pages/SearchPage';
+import { StudioPage } from './pages/StudioPage';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { text } from './text/en';
 
@@ -261,6 +262,16 @@ export default function App() {
           element={
             profile.role === 'user' ? (
               <ProjectsPage profile={profile} />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/studio"
+          element={
+            profile.role === 'user' ? (
+              <StudioPage profile={profile} />
             ) : (
               <Navigate to={homePath} replace />
             )

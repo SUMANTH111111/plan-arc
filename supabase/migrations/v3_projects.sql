@@ -13,12 +13,16 @@ create table if not exists public.projects (
 
 alter table public.projects enable row level security;
 
+drop policy if exists "projects_owner_select" on public.projects;
 create policy "projects_owner_select" on public.projects
   for select using (auth.uid() = user_id);
+drop policy if exists "projects_owner_insert" on public.projects;
 create policy "projects_owner_insert" on public.projects
   for insert with check (auth.uid() = user_id);
+drop policy if exists "projects_owner_update" on public.projects;
 create policy "projects_owner_update" on public.projects
   for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "projects_owner_delete" on public.projects;
 create policy "projects_owner_delete" on public.projects
   for delete using (auth.uid() = user_id);
 
@@ -33,6 +37,7 @@ create table if not exists public.project_stages (
 
 alter table public.project_stages enable row level security;
 
+drop policy if exists "stages_owner_all" on public.project_stages;
 create policy "stages_owner_all" on public.project_stages
   for all using (
     exists (
@@ -59,6 +64,7 @@ create table if not exists public.project_entries (
 
 alter table public.project_entries enable row level security;
 
+drop policy if exists "entries_owner_all" on public.project_entries;
 create policy "entries_owner_all" on public.project_entries
   for all using (
     exists (
@@ -78,16 +84,19 @@ insert into storage.buckets (id, name, public)
 values ('project-photos', 'project-photos', false)
 on conflict (id) do nothing;
 
+drop policy if exists "project_photos_owner_select" on storage.objects;
 create policy "project_photos_owner_select" on storage.objects
   for select using (
     bucket_id = 'project-photos'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+drop policy if exists "project_photos_owner_insert" on storage.objects;
 create policy "project_photos_owner_insert" on storage.objects
   for insert with check (
     bucket_id = 'project-photos'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+drop policy if exists "project_photos_owner_delete" on storage.objects;
 create policy "project_photos_owner_delete" on storage.objects
   for delete using (
     bucket_id = 'project-photos'
@@ -97,7 +106,7 @@ create policy "project_photos_owner_delete" on storage.objects
 -- 5. Digital Agreements (fixed template, accepted by both then locked)
 create table if not exists public.agreements (
   id uuid primary key default gen_random_uuid(),
-  request_id uuid not null unique references public.requests(id) on delete cascade,
+  request_id bigint not null unique references public.requests(id) on delete cascade,
   terms_text text not null check (char_length(terms_text) between 10 and 2000),
   amount_rupees integer not null default 0 check (amount_rupees >= 0),
   user_accepted boolean not null default false,
@@ -111,6 +120,7 @@ create table if not exists public.agreements (
 
 alter table public.agreements enable row level security;
 
+drop policy if exists "agreements_participants_select" on public.agreements;
 create policy "agreements_participants_select" on public.agreements
   for select using (
     exists (
@@ -119,6 +129,7 @@ create policy "agreements_participants_select" on public.agreements
         and (r.user_id = auth.uid() or r.provider_id = auth.uid())
     )
   );
+drop policy if exists "agreements_participants_insert" on public.agreements;
 create policy "agreements_participants_insert" on public.agreements
   for insert with check (
     exists (
@@ -127,6 +138,7 @@ create policy "agreements_participants_insert" on public.agreements
         and (r.user_id = auth.uid() or r.provider_id = auth.uid())
     )
   );
+drop policy if exists "agreements_participants_update" on public.agreements;
 create policy "agreements_participants_update" on public.agreements
   for update using (
     exists (
@@ -139,7 +151,7 @@ create policy "agreements_participants_update" on public.agreements
 -- 6. No-show reports
 create table if not exists public.no_show_reports (
   id uuid primary key default gen_random_uuid(),
-  request_id uuid not null references public.requests(id) on delete cascade,
+  request_id bigint not null references public.requests(id) on delete cascade,
   reporter_id uuid not null references auth.users(id) on delete cascade,
   reason text not null check (char_length(reason) between 3 and 300),
   created_at timestamptz not null default now(),
@@ -148,8 +160,10 @@ create table if not exists public.no_show_reports (
 
 alter table public.no_show_reports enable row level security;
 
+drop policy if exists "noshow_owner_select" on public.no_show_reports;
 create policy "noshow_owner_select" on public.no_show_reports
   for select using (auth.uid() = reporter_id);
+drop policy if exists "noshow_owner_insert" on public.no_show_reports;
 create policy "noshow_owner_insert" on public.no_show_reports
   for insert with check (
     auth.uid() = reporter_id

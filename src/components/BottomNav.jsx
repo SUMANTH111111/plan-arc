@@ -26,7 +26,7 @@ export function BottomNav({ role }) {
   }
 
   return (
-    <nav className="bottom-nav bottom-nav-3" aria-label="Primary">
+    <nav className="bottom-nav bottom-nav-4" aria-label="Primary">
       <NavLink
         to="/"
         end
@@ -37,12 +37,20 @@ export function BottomNav({ role }) {
         <span>{text.nav.home}</span>
       </NavLink>
       <NavLink
-        to="/search"
+        to="/design"
         className={({ isActive }) =>
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>{text.nav.search}</span>
+        <span>{text.nav.design}</span>
+      </NavLink>
+      <NavLink
+        to="/fix"
+        className={({ isActive }) =>
+          `bottom-nav-link ${isActive ? 'is-active' : ''}`
+        }
+      >
+        <span>{text.nav.fix}</span>
       </NavLink>
       <NavLink
         to="/requests"

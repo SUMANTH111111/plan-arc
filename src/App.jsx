@@ -5,6 +5,8 @@ import { Header } from './components/Header';
 import { StateMessage } from './components/StateMessage';
 import { AdminPage } from './pages/AdminPage';
 import { AuthPage } from './pages/AuthPage';
+import { DesignPage } from './pages/DesignPage';
+import { FixPage } from './pages/FixPage';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
 import { PlanDetailPage } from './pages/PlanDetailPage';
@@ -228,6 +230,26 @@ export default function App() {
           element={
             profile.role === 'user' ? (
               <HomePage />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/design"
+          element={
+            profile.role === 'user' ? (
+              <DesignPage />
+            ) : (
+              <Navigate to={homePath} replace />
+            )
+          }
+        />
+        <Route
+          path="/fix"
+          element={
+            profile.role === 'user' ? (
+              <FixPage />
             ) : (
               <Navigate to={homePath} replace />
             )

@@ -1541,3 +1541,106 @@ body {
 .camera-actions .btn {
   flex: 1;
 }
+
+/* Home 2-card layout, desktop header nav, and Design/Fix grids */
+.home-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 720px) {
+  .home-choice-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.home-choice-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 22px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  cursor: pointer;
+}
+
+.home-choice-card:hover {
+  border-color: #f5b700;
+}
+
+.home-choice-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.home-choice-subtitle {
+  font-size: 0.92rem;
+  opacity: 0.85;
+}
+
+.bottom-nav-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.desktop-header-nav {
+  display: none;
+  gap: 16px;
+  align-items: center;
+}
+
+@media (min-width: 720px) {
+  .desktop-header-nav {
+    display: flex;
+  }
+}
+
+.header-nav-link {
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.header-nav-link.is-active {
+  opacity: 1;
+  color: #f5b700;
+}
+
+.concept-plans-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.concept-plan-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  cursor: pointer;
+}
+
+.concept-plan-title {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.manual-service-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}

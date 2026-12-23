@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import { compressImageUnder1MB } from '../lib/photos';
 import { supabase } from '../lib/supabase';
-import { text } from '../text/en';
 
 const HAZARD_REGEX = /\b(gas|sparks?|burning\s+smell|collapse)\b/i;
 
 export function FixPage() {
   const navigate = useNavigate();
+  const { t: text } = useLanguage();
   const [snapFile, setSnapFile] = useState(null);
   const [snapNote, setSnapNote] = useState('');
   const [snapConsent, setSnapConsent] = useState(false);

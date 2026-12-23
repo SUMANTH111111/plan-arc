@@ -1,7 +1,8 @@
 import { NavLink } from 'react-router-dom';
-import { text } from '../text/en';
+import { useLanguage } from '../context/LanguageContext';
 
 export function BottomNav({ role }) {
+  const { t } = useLanguage();
   if (role === 'client') {
     return (
       <nav className="bottom-nav bottom-nav-2" aria-label="Primary">
@@ -11,7 +12,7 @@ export function BottomNav({ role }) {
             `bottom-nav-link ${isActive ? 'is-active' : ''}`
           }
         >
-          <span>{text.nav.profile}</span>
+          <span>{t.nav.profile}</span>
         </NavLink>
         <NavLink
           to="/requests"
@@ -19,7 +20,7 @@ export function BottomNav({ role }) {
             `bottom-nav-link ${isActive ? 'is-active' : ''}`
           }
         >
-          <span>{text.nav.requests}</span>
+          <span>{t.nav.requests}</span>
         </NavLink>
       </nav>
     );
@@ -34,7 +35,7 @@ export function BottomNav({ role }) {
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>{text.nav.home}</span>
+        <span>{t.nav.home}</span>
       </NavLink>
       <NavLink
         to="/design"
@@ -42,7 +43,7 @@ export function BottomNav({ role }) {
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>{text.nav.design}</span>
+        <span>{t.nav.design}</span>
       </NavLink>
       <NavLink
         to="/fix"
@@ -50,7 +51,7 @@ export function BottomNav({ role }) {
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>{text.nav.fix}</span>
+        <span>{t.nav.fix}</span>
       </NavLink>
       <NavLink
         to="/projects"
@@ -58,7 +59,7 @@ export function BottomNav({ role }) {
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>Projects</span>
+        <span>{t.nav.projects}</span>
       </NavLink>
       <NavLink
         to="/requests"
@@ -66,7 +67,7 @@ export function BottomNav({ role }) {
           `bottom-nav-link ${isActive ? 'is-active' : ''}`
         }
       >
-        <span>{text.nav.requests}</span>
+        <span>{t.nav.requests}</span>
       </NavLink>
     </nav>
   );

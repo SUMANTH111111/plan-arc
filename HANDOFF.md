@@ -43,3 +43,22 @@ npm run build
 2. **Snap & Find (Gemini)**:
    - `supabase/functions/snap-find/index.ts` verifies JWT, enforces 5 AI calls/user/day in `ai_usage`, validates image type/size (<1 MB), and calls Gemini (`GEMINI_API_KEY`) for strict JSON (`service`, `reason`, `urgent`).
    - `src/pages/HomePage.jsx` compresses photos under 1 MB, requires explicit Google data-use consent, shows an immediate local safety warning for gas/sparks/burning smell/collapse without depending on AI, and lets the user confirm or change the service before searching providers.
+
+## Version 4 / V3 Master Build
+1. **Phase 1 — Design (`c4d2723`, `cc97bc9`)**:
+   - Light, spacious theme with white canvas, black pill buttons, blueprint blue (`#1B4B8F`) accent, and interactive `<canvas>` dot-house hero (`src/components/DotHouseHero.jsx`) reacting to mouse/touch.
+   - Kept both paths on Home: **Design my home** (`#/design`) and **Fix a problem** (`#/fix`).
+   - 12 verified free-licensed house examples + 5 interior ideas (`src/data/plans.js`) with plot size, floors, and style filters; every item records its Unsplash source and is labelled `"Reference idea"`.
+2. **Phase 2 — AI (`78712e9`, `0a1f075`)**:
+   - **Best way to build**: `src/lib/plotCalculator.js` computes 3 options from land size, floors, bedrooms, budget, parking, and Vastu; `explain-plan` Edge Function explains trade-offs without changing numbers (Groq → Gemini → manual fallback).
+   - **3 House Concept Pictures**: `supabase/functions/concept-images/index.ts` (Cloudflare Workers AI `@cf/black-forest-labs/flux-1-schnell`), labelled `"Concept only, not a buildable design"`.
+   - **Site Check**: `supabase/functions/site-check/index.ts` (Gemini Vision, up to 3 land photos < 1 MB, never stored, consent required, never calls land safe/good).
+   - **Voice Requests**: `supabase/functions/transcribe-voice/index.ts` (Groq Whisper `whisper-large-v3-turbo`), consent required, editable text before sending.
+   - All 5 Edge Functions enforce JWT login (`401` when logged out), strict CORS, and daily limits via `ai_usage`.
+3. **Phase 3 — Projects (`d8795fd`)**:
+   - SQL migration with strict owner/participant RLS: `supabase/migrations/v3_projects.sql` (`projects`, `project_stages`, `project_entries`, private bucket `project-photos`, `agreements`, `no_show_reports`). **Must be run once in Supabase SQL Editor.**
+   - **My Project** (`src/pages/ProjectsPage.jsx`): stages, diary, private photos (signed URLs), expenses vs budget.
+   - **Material Estimate** (`src/lib/materialEstimate.js`): pure JS thumb-rule estimator with assumptions shown and marked `"Approximate estimate"`.
+   - **Digital Agreement** & **No-show reporting** (`src/pages/RequestsPage.jsx`): fixed template accepted by both then locked, paid/received confirmation, disputed status, `"Demo, not legally checked"`.
+4. **Phase 4 — Telugu & Tamil**:
+   - `src/text/translations.js` + `src/context/LanguageContext.jsx` + header language switcher (`EN` / `తెలుగు` / `தமிழ்`) persisted in `localStorage`.

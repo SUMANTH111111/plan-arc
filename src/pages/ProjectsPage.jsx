@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import { estimateMaterials, MATERIAL_ASSUMPTIONS } from '../lib/materialEstimate';
 import { compressImageUnder1MB } from '../lib/photos';
 import { supabase } from '../lib/supabase';
@@ -15,6 +16,7 @@ const DEFAULT_STAGES = [
 const PROJECT_PHOTOS_BUCKET = 'project-photos';
 
 export function ProjectsPage({ profile }) {
+  const { t } = useLanguage();
   const [projects, setProjects] = useState([]);
   const [activeId, setActiveId] = useState('');
   const [stages, setStages] = useState([]);
@@ -211,10 +213,8 @@ export function ProjectsPage({ profile }) {
   return (
     <main className="page-shell home-shell">
       <section className="home-intro">
-        <h1 className="home-title">My Project</h1>
-        <p className="home-subtitle">
-          Track stages, diary notes, private photos, and expenses against your budget.
-        </p>
+        <h1 className="home-title">{t.projects.title}</h1>
+        <p className="home-subtitle">{t.projects.subtitle}</p>
       </section>
 
       {error && (
@@ -224,7 +224,7 @@ export function ProjectsPage({ profile }) {
       )}
 
       <section className="card">
-        <h2 className="section-title">Create a project</h2>
+        <h2 className="section-title">{t.projects.createTitle}</h2>
         <form className="form-stack" onSubmit={handleCreateProject}>
           <div className="field">
             <label htmlFor="proj-title">Project name</label>
@@ -249,7 +249,7 @@ export function ProjectsPage({ profile }) {
             />
           </div>
           <button type="submit" className="btn btn-primary btn-block" disabled={creating}>
-            {creating ? 'Creating...' : 'Create Project'}
+            {creating ? t.common.loading : t.projects.createButton}
           </button>
         </form>
       </section>
@@ -372,9 +372,9 @@ export function ProjectsPage({ profile }) {
       <section className="card section-gap" aria-labelledby="material-est-heading">
         <div className="page-header-row">
           <h2 id="material-est-heading" className="section-title">
-            Material Estimate
+            {t.projects.materialTitle}
           </h2>
-          <span className="reference-pill">Approximate estimate</span>
+          <span className="reference-pill">{t.projects.approxBadge}</span>
         </div>
         <div className="field">
           <label htmlFor="est-area">Total built-up area (sq ft)</label>

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../context/LanguageContext';
 import { SAMPLE_PLANS, INTERIOR_IDEAS } from '../data/plans';
 import { compressImageUnder1MB } from '../lib/photos';
 import { calculatePlotPlan, generateBuildOptions } from '../lib/plotCalculator';
 import { supabase } from '../lib/supabase';
-import { text } from '../text/en';
 
 export function DesignPage() {
   const navigate = useNavigate();
+  const { t: text } = useLanguage();
   const [plotWidth, setPlotWidth] = useState(30);
   const [plotLength, setPlotLength] = useState(40);
   const [plotFloors, setPlotFloors] = useState(1);

@@ -1,0 +1,35 @@
+name: Keep Supabase Active
+
+on:
+  schedule:
+    # Runs every 3 days at 06:00 UTC (11:30 IST) to prevent free-tier pausing.
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping live site and Supabase
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY repo variables."
+            exit 1
+          fi
+
+          site_code=$(curl -s -o /dev/null -w "%{http_code}" "https://sumanth111111.github.io/plan-arc/")
+          echo "Live site status: $site_code"
+
+          health_code=$(curl -s -o /dev/null -w "%{http_code}" -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/auth/v1/health")
+          echo "Supabase Auth health status: $health_code"
+
+          if [ "$health_code" -ne 200 ]; then
+            echo "Supabase health check failed with status $health_code"
+            exit 1
+          fi
